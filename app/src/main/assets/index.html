@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>كتاب شرائح القرآن الكريم - رفيق الحفظ</title>
+    <!-- تحميل خط أميري للقرآن الكريم وخط تجوال للواجهة -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <!-- تحميل مكتبة Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- إعدادات Tailwind المخصصة -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Tajawal', 'sans-serif'],
+                        quran: ['"Amiri Quran"', 'Amiri', 'serif'],
+                    },
+                    colors: {
+                        emerald: {
+                            850: '#064e3b',
+                            950: '#022c22',
+                        },
+                        gold: {
+                            400: '#fbbf24',
+                            500: '#f59e0b',
+                            600: '#d97706',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-stone-50 text-stone-800 dark:bg-stone-950 dark:text-stone-100 font-sans antialiased transition-colors duration-300 h-[100dvh] w-screen overflow-hidden flex flex-col select-none">
+
+    <!-- زر القائمة العائم الصغير (يجمع التقدم، المحفوظات، التنقل، والإعدادات) -->
+    <button id="menu-trigger-btn" onclick="openControlPanel()" title="القائمة والتقدم والمحفوظات" class="fixed top-3 right-3 z-40 px-3 py-2 rounded-2xl bg-white/90 dark:bg-stone-900/90 backdrop-blur-md border border-stone-200 dark:border-stone-800 shadow-lg hover:scale-105 active:scale-95 transition-all flex items-center gap-2 text-xs font-extrabold text-emerald-800 dark:text-emerald-400 cursor-pointer">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+        <span id="floating-progress-badge">0.0%</span>
+    </button>
+
+    <!-- المحتوى الرئيسي (ملء الشاشة بدون تمرير) -->
+    <main class="flex-1 w-full h-full flex flex-col overflow-hidden relative">
+
+        <!-- شاشة التحميل -->
+        <div id="loading-screen" class="flex-1 flex flex-col items-center justify-center p-6 text-center">
+            <div class="w-14 h-14 border-4 border-emerald-200 border-t-emerald-700 rounded-full animate-spin mb-4"></div>
+            <h2 class="text-lg font-bold text-stone-800 dark:text-stone-200 mb-1">جاري تجهيز كتاب شرائح القرآن الكريم...</h2>
+            <p class="text-xs text-stone-500 dark:text-stone-400 max-w-sm">يتم تحميل آيات المصحف الشريف كاملة وتقسيمها إلى شرائح.</p>
+        </div>
+
+        <!-- شاشة الخطأ -->
+        <div id="error-screen" class="hidden flex-1 flex flex-col items-center justify-center p-6 text-center">
+            <div class="w-14 h-14 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center mb-3">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+            </div>
+            <h2 class="text-lg font-bold text-stone-800 dark:text-stone-200 mb-1">تعذر تحميل آيات المصحف</h2>
+            <p id="error-message" class="text-xs text-stone-500 dark:text-stone-400 mb-4 max-w-sm">يرجى التأكد من اتصالك بالإنترنت والمحاولة مرة أخرى.</p>
+            <button onclick="initApp()" class="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold shadow-md transition-all">
+                إعادة المحاولة
+            </button>
+        </div>
+
+        <!-- قسم عرض الشرائح (ملء الشاشة الثابتة للآيات الثلاث) -->
+        <section id="slides-view" class="hidden flex-1 w-full h-full flex flex-col justify-between p-3 sm:p-5 overflow-hidden">
+            
+            <!-- شريط علوي فائق البساطة (يترك مساحة للزر العائم على اليمين) -->
+            <div class="flex flex-col gap-1.5 pr-24 sm:pr-28 pl-1 pt-0.5 shrink-0">
+                <div class="flex items-center justify-between">
+                    <div id="slide-surah-info" class="text-xs sm:text-sm font-extrabold text-amber-700 dark:text-amber-400 truncate">
+                        سورة الفاتحة
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <span id="slide-juz-badge" class="px-2 py-0.5 rounded-lg bg-stone-200/70 dark:bg-stone-800 text-stone-600 dark:text-stone-300 text-[11px] font-bold">
+                            الجزء 1
+                        </span>
+                        <span id="slide-page-badge" title="صفحة مصحف المدينة" class="px-2 py-0.5 rounded-lg bg-amber-100/80 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 text-[11px] font-extrabold">
+                            ص 1 / 604
+                        </span>
+                        <span id="slide-number-badge" class="px-2 py-0.5 rounded-lg bg-emerald-100/80 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 text-[11px] font-extrabold">
+                            1 / 2079
+                        </span>
+                    </div>
+                </div>
+
+                <!-- أزرار إحصائيات السورة الحالية بالأرقام فقط (الآيات المحفوظة • الشرائح المحفوظة • النسبة) -->
+                <div class="flex items-center justify-end gap-1.5">
+                    <button type="button" onclick="openControlPanel()" title="الآيات المحفوظة من السورة / إجمالي آيات السورة" class="px-2 py-0.5 rounded-lg bg-white/90 dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800 text-emerald-800 dark:text-emerald-400 text-[11px] font-extrabold shadow-2xs hover:border-emerald-500 transition-colors cursor-pointer">
+                        <span id="surah-saved-ayahs-stat">0 / 7</span>
+                    </button>
+                    <button type="button" onclick="openControlPanel()" title="الشرائح المحفوظة من السورة / إجمالي شرائح السورة" class="px-2 py-0.5 rounded-lg bg-white/90 dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800 text-stone-700 dark:text-stone-300 text-[11px] font-bold shadow-2xs hover:border-emerald-500 transition-colors cursor-pointer">
+                        <span id="surah-saved-slides-stat">0 / 3</span>
+                    </button>
+                    <button type="button" onclick="openControlPanel()" title="نسبة الشرائح المحفوظة من السورة" class="px-2 py-0.5 rounded-lg bg-amber-100/80 dark:bg-amber-950/70 border border-amber-200/70 dark:border-amber-900/50 text-amber-800 dark:text-amber-300 text-[11px] font-extrabold shadow-2xs hover:border-amber-500 transition-colors cursor-pointer">
+                        <span id="surah-slides-percent-stat">0%</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- منطقة الآيات الثلاث (بعرض سطر مصحف المدينة مع السماح بالتمرير المريح عند طول الآيات) -->
+            <div id="slide-card" class="flex-1 my-2 sm:my-3 px-3 sm:px-6 flex flex-col items-center overflow-y-auto">
+                <div class="my-auto w-full flex justify-center py-2">
+                    <div id="ayahs-container" class="w-full max-w-[330px] sm:max-w-[430px] text-justify [text-align-last:center] text-[24px] sm:text-[30px] leading-[2.25] select-text">
+                        <!-- يتم عرض الآيات هنا بعرض سطر مصحف المدينة -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- شريط التحكم السفلي المدمج (السابق • علامة الصح • التالي) -->
+            <div class="shrink-0 flex items-center justify-center gap-2 sm:gap-4 pb-1">
+                <button id="prev-btn" onclick="prevSlide()" title="الشريحة السابقة" class="p-3 sm:px-5 sm:py-3 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 hover:bg-stone-100 dark:hover:bg-stone-800 disabled:opacity-30 disabled:pointer-events-none font-bold text-stone-700 dark:text-stone-200 shadow-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"></path></svg>
+                    <span class="hidden sm:inline text-sm">السابقة</span>
+                </button>
+
+                <button id="check-btn" onclick="toggleCurrentSlideSaved()" title="حفظ الشريحة" class="group flex-1 max-w-xs py-3 px-5 rounded-2xl font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 transition-all duration-300 shadow-sm cursor-pointer">
+                    <span id="check-icon-wrapper" class="w-7 h-7 rounded-full flex items-center justify-center transition-transform group-hover:scale-110">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
+                        </svg>
+                    </span>
+                    <span id="check-btn-text" class="hidden">محفوظة</span>
+                </button>
+
+                <button id="next-btn" onclick="nextSlide()" title="الشريحة التالية" class="p-3 sm:px-5 sm:py-3 rounded-2xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-30 disabled:pointer-events-none font-bold text-white shadow-md shadow-emerald-700/20 flex items-center justify-center gap-1.5 transition-all cursor-pointer">
+                    <span class="hidden sm:inline text-sm">التالية</span>
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"></path></svg>
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- لوحة التحكم المنبثقة (تجمع التقدم، الإعدادات، التنقل السريع، والمحفوظات) -->
+    <div id="control-panel-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-5">
+        <div class="bg-white dark:bg-stone-900 rounded-3xl max-w-2xl w-full max-h-[90dvh] flex flex-col border border-stone-200 dark:border-stone-800 shadow-2xl overflow-hidden">
+            
+            <!-- رأس اللوحة -->
+            <div class="px-5 py-4 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-emerald-700 text-white flex items-center justify-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                        </svg>
+                    </div>
+                    <h2 class="text-base sm:text-lg font-extrabold text-stone-900 dark:text-white">التقدم والمحفوظات والإعدادات</h2>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="toggleDarkMode()" title="تبديل المظهر الليلي/النهاري" class="p-2 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-700 transition-all cursor-pointer">
+                        <svg class="w-4 h-4 hidden dark:block text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                        <svg class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+                    </button>
+                    <button onclick="closeControlPanel()" class="p-2 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-red-100 hover:text-red-600 transition-all cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- جسم اللوحة القابل للتمرير داخلياً -->
+            <div class="p-5 overflow-y-auto space-y-5 flex-1">
+                
+                <!-- بطاقة نسبة التقدم -->
+                <div class="bg-gradient-to-br from-emerald-800 to-emerald-950 text-white rounded-2xl p-4 sm:p-5 shadow-md">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs sm:text-sm font-bold text-emerald-100">نسبة الحفظ من القرآن الكريم</span>
+                        <span id="progress-percentage" class="text-2xl font-extrabold text-amber-300">0.00%</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-black/30 rounded-full overflow-hidden mb-3">
+                        <div id="progress-bar" class="h-full bg-amber-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <div class="flex items-center justify-between text-xs text-emerald-100">
+                        <span>المحفوظ: <strong id="saved-ayahs-count" class="text-white">0</strong> / 6236 آية</span>
+                        <span>الشرائح: <strong id="saved-slides-count" class="text-white">0</strong> / <span id="total-slides-label">2079</span></span>
+                    </div>
+                    <div class="mt-2.5 pt-2.5 border-t border-white/15 flex items-center justify-between text-xs text-emerald-100">
+                        <span>الأيام لختم المصحف (شريحة/يوم):</span>
+                        <strong id="remaining-days-count" class="text-amber-300 font-extrabold">0 / 2079 يوم (متبقي 2079)</strong>
+                    </div>
+                </div>
+
+                <!-- قسم التنقل السريع (السورة ورقم الشريحة والمتابعة) -->
+                <div class="bg-stone-50 dark:bg-stone-800/40 rounded-2xl border border-stone-200/80 dark:border-stone-800 p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs sm:text-sm font-extrabold text-stone-800 dark:text-stone-200">التنقل السريع</h3>
+                        <button onclick="jumpToFirstUnsaved()" class="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm transition-all cursor-pointer">
+                            أكمل من حيث توقفت
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label for="surah-select" class="block text-[11px] font-bold text-stone-500 dark:text-stone-400 mb-1">الانتقال إلى سورة</label>
+                            <select id="surah-select" onchange="jumpToSurah(this.value)" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-xs font-bold text-stone-800 dark:text-stone-200 focus:outline-none focus:border-emerald-600">
+                                <!-- يتم تعبئة السور تلقائياً -->
+                            </select>
+                        </div>
+                        <div>
+                            <label for="slide-input" class="block text-[11px] font-bold text-stone-500 dark:text-stone-400 mb-1">الانتقال إلى رقم شريحة</label>
+                            <div class="flex items-center gap-1.5">
+                                <input id="slide-input" type="number" min="1" max="2079" value="1" onkeydown="if(event.key==='Enter') jumpToSlide(this.value)" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-xs font-bold text-stone-800 dark:text-stone-200 focus:outline-none focus:border-emerald-600">
+                                <button onclick="jumpToSlide(document.getElementById('slide-input').value)" class="px-3.5 py-2 rounded-xl bg-stone-800 dark:bg-stone-700 hover:bg-stone-700 text-white text-xs font-bold transition-all cursor-pointer shrink-0">
+                                    انتقال
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- قسم التعريف بجانب الأقسام الأولى -->
+                <div class="bg-amber-50/70 dark:bg-amber-950/20 rounded-2xl border border-amber-200/70 dark:border-amber-900/40 p-4">
+                    <h3 class="text-xs sm:text-sm font-extrabold text-amber-900 dark:text-amber-300 mb-1.5 flex items-center gap-1.5">
+                        <svg class="w-4 h-4 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                        <span>التعريف بكتاب شرائح القرآن الكريم</span>
+                    </h3>
+                    <p class="text-xs text-stone-700 dark:text-stone-300 leading-relaxed">
+                        رفيقك اليومي لحفظ كتاب الله عز وجل بأسلوب ميسر ومنظم؛ حيث يقسّم المصحف الشريف كاملاً من الفاتحة إلى الناس إلى <strong>2079 شريحة</strong>، تضم كل شريحة <strong>3 آيات</strong> متتالية بعرض سطر مصحف المدينة المنورة، مع تتبع دقيق لنسبة حفظك وسجل خاص للمحفوظات يعمل مباشرة على جهازك.
+                    </p>
+                </div>
+
+                <!-- قسم المحفوظات داخل اللوحة -->
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-sm font-extrabold text-stone-800 dark:text-stone-200 flex items-center gap-2">
+                            <span>سجل المحفوظات</span>
+                            <span id="saved-badge" class="px-2 py-0.5 text-xs rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 font-extrabold">0</span>
+                        </h3>
+                        <button id="clear-all-btn" onclick="openResetModal()" class="hidden text-xs text-red-600 dark:text-red-400 hover:underline font-bold cursor-pointer">
+                            مسح الكل
+                        </button>
+                    </div>
+                    <div id="saved-list-container" class="space-y-3">
+                        <!-- قائمة الشرائح المحفوظة -->
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- إشعار منبثق -->
+    <div id="toast" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 -translate-y-4 transition-all duration-300">
+        <div class="px-4 py-2 rounded-2xl bg-stone-900/95 dark:bg-stone-100/95 text-white dark:text-stone-900 font-bold text-xs shadow-xl flex items-center gap-2">
+            <span id="toast-icon" class="text-emerald-400 dark:text-emerald-600">✓</span>
+            <span id="toast-text">تم الحفظ</span>
+        </div>
+    </div>
+
+    <!-- نافذة تأكيد المسح -->
+    <div id="reset-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-stone-900 rounded-3xl max-w-sm w-full p-6 border border-stone-200 dark:border-stone-800 shadow-2xl">
+            <h3 class="text-base font-extrabold text-stone-900 dark:text-white mb-2">تأكيد مسح المحفوظات</h3>
+            <p class="text-xs text-stone-600 dark:text-stone-400 mb-5 leading-relaxed">هل أنت متأكد من رغبتك في مسح جميع الشرائح المحفوظة وإعادة نسبة الحفظ إلى 0%؟</p>
+            <div class="flex items-center justify-end gap-2">
+                <button onclick="closeResetModal()" class="px-4 py-2 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-bold text-xs hover:bg-stone-200 cursor-pointer">
+                    إلغاء
+                </button>
+                <button onclick="confirmResetAll()" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs shadow-md cursor-pointer">
+                    نعم، امسح الكل
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // ثوابت المصحف والبيانات التفاعلية
+        // ==========================================
+        const TOTAL_QURAN_AYAHS = 6236;
+        const AYAHS_PER_SLIDE = 3;
+        const STORAGE_KEY = 'quran_slides_book_saved_v1';
+        const CURRENT_SLIDE_KEY = 'quran_slides_book_current_slide_v1';
+        const THEME_KEY = 'quran_slides_book_theme_v1';
+        const QURAN_CACHE_KEY = 'quran_slides_book_surahs_cache_v1';
+
+        // قائمة السور الـ 114 مع عدد آيات كل سورة (اسم السورة، عدد الآيات)
+        const SURAHS_DATA = [
+            ['الفاتحة', 7], ['البقرة', 286], ['آل عمران', 200], ['النساء', 176], ['المائدة', 120],
+            ['الأنعام', 165], ['الأعراف', 206], ['الأنفال', 75], ['التوبة', 129], ['يونس', 109],
+            ['هود', 123], ['يوسف', 111], ['الرعد', 43], ['إبراهيم', 52], ['الحجر', 99],
+            ['النحل', 128], ['الإسراء', 111], ['الكهف', 110], ['مريم', 98], ['طه', 135],
+            ['الأنبياء', 112], ['الحج', 78], ['المؤمنون', 118], ['النور', 64], ['الفرقان', 77],
+            ['الشعراء', 227], ['النمل', 93], ['القصص', 88], ['العنكبوت', 69], ['الروم', 60],
+            ['لقمان', 34], ['السجدة', 30], ['الأحزاب', 73], ['سبأ', 54], ['فاطر', 45],
+            ['يس', 83], ['الصافات', 182], ['ص', 88], ['الزمر', 75], ['غافر', 85],
+            ['فصلت', 54], ['الشورى', 53], ['الزخرف', 89], ['الدخان', 59], ['الجاثية', 37],
+            ['الأحقاف', 35], ['محمد', 38], ['الفتح', 29], ['الحجرات', 18], ['ق', 45],
+            ['الذاريات', 60], ['الطور', 49], ['النجم', 62], ['القمر', 55], ['الرحمن', 78],
+            ['الواقعة', 96], ['الحديد', 29], ['المجادلة', 22], ['الحشر', 24], ['الممتحنة', 13],
+            ['الصف', 14], ['الجمعة', 11], ['المنافقون', 11], ['التغابن', 18], ['الطلاق', 12],
+            ['التحريم', 12], ['الملك', 30], ['القلم', 52], ['الحاقة', 52], ['المعارج', 44],
+            ['نوح', 28], ['الجن', 28], ['المزمل', 20], ['المدثر', 56], ['القيامة', 40],
+            ['الإنسان', 31], ['المرسلات', 50], ['النبأ', 40], ['النازعات', 46], ['عبس', 42],
+            ['التكوير', 29], ['الإنفطار', 19], ['المطففين', 36], ['الإنشقاق', 25], ['البروج', 22],
+            ['الطارق', 17], ['الأعلى', 19], ['الغاشية', 26], ['الفجر', 30], ['البلد', 20],
+            ['الشمس', 15], ['الليل', 21], ['الضحى', 11], ['الشرح', 8], ['التين', 8],
+            ['العلق', 19], ['القدر', 5], ['البينة', 8], ['الزلزلة', 8], ['العاديات', 11],
+            ['القارعة', 11], ['التكاثر', 8], ['العصر', 3], ['الهمزة', 9], ['الفيل', 5],
+            ['قريش', 4], ['الماعون', 7], ['الكوثر', 3], ['الكافرون', 6], ['النصر', 3],
+            ['المسد', 5], ['الإخلاص', 4], ['الفلق', 5], ['الناس', 6]
+        ];
+
+        let slides = [];
+        let surahsCache = {};
+        let savedSlideIds = new Set();
+        let currentSlideIndex = 0;
+        let isRenderingSlide = false;
+        let touchStartX = 0;
+        let touchEndX = 0;
+        let inFlightSurahPromises = {};
+
+        // قائمة ألوان واضحة ومتباينة للآيات الكاملة في الوضع النهاري والليلي
+        const AYAH_RANDOM_COLORS = [
+            'text-blue-700 dark:text-blue-400',
+            'text-rose-700 dark:text-rose-400',
+            'text-emerald-700 dark:text-emerald-400',
+            'text-purple-700 dark:text-purple-400',
+            'text-amber-700 dark:text-amber-400',
+            'text-cyan-700 dark:text-cyan-400',
+            'text-indigo-700 dark:text-indigo-400',
+            'text-orange-700 dark:text-orange-400'
+        ];
+
+        // اختيار ألوان عشوائية مختلفة لكل آية في الشريحة
+        function pickRandomAyahColors(count) {
+            const pool = [...AYAH_RANDOM_COLORS];
+            for (let i = pool.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [pool[i], pool[j]] = [pool[j], pool[i]];
+            }
+            const chosen = [];
+            for (let k = 0; k < count; k++) {
+                chosen.push(pool[k % pool.length]);
+            }
+            return chosen;
+        }
+
+        // ==========================================
+        // تهيئة التطبيق الفورية والمظهر الليلي
+        // ==========================================
+        function initTheme() {
+            try {
+                const savedTheme = localStorage.getItem(THEME_KEY);
+                if (savedTheme === 'dark' || (!savedTheme && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                    document.documentElement.classList.add('dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                }
+            } catch (e) {}
+        }
+
+        function toggleDarkMode() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            try {
+                localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+            } catch (e) {}
+        }
+
+        function loadUserProgress() {
+            try {
+                const rawSaved = localStorage.getItem(STORAGE_KEY);
+                if (rawSaved) {
+                    const parsed = JSON.parse(rawSaved);
+                    if (Array.isArray(parsed)) {
+                        savedSlideIds = new Set(parsed.map(n => Number(n)).filter(n => n >= 1 && n <= slides.length));
+                    }
+                }
+                const rawCurrent = localStorage.getItem(CURRENT_SLIDE_KEY);
+                if (rawCurrent) {
+                    const idx = parseInt(rawCurrent, 10);
+                    if (!isNaN(idx) && idx >= 0 && idx < slides.length) {
+                        currentSlideIndex = idx;
+                    }
+                }
+                const rawCache = localStorage.getItem(QURAN_CACHE_KEY);
+                if (rawCache) {
+                    surahsCache = JSON.parse(rawCache) || {};
+                }
+            } catch (e) {
+                surahsCache = {};
+            }
+        }
+
+        function saveUserProgress() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(savedSlideIds)));
+                localStorage.setItem(CURRENT_SLIDE_KEY, String(currentSlideIndex));
+            } catch (e) {}
+        }
+
+        function persistSurahsCache() {
+            try {
+                localStorage.setItem(QURAN_CACHE_KEY, JSON.stringify(surahsCache));
+            } catch (e) {}
+        }
+
+        // بناء فهرس الـ 2079 شريحة فوراً من بيانات السور
+        function buildSlidesIndex() {
+            slides = [];
+            let currentSlideAyahs = [];
+            let slideId = 1;
+
+            for (let sIdx = 0; sIdx < SURAHS_DATA.length; sIdx++) {
+                const surahNumber = sIdx + 1;
+                const surahName = `سورة ${SURAHS_DATA[sIdx][0]}`;
+                const totalAyahs = SURAHS_DATA[sIdx][1];
+
+                for (let ayahNum = 1; ayahNum <= totalAyahs; ayahNum++) {
+                    currentSlideAyahs.push({
+                        surahNumber,
+                        surahName,
+                        numberInSurah: ayahNum
+                    });
+
+                    if (currentSlideAyahs.length === AYAHS_PER_SLIDE) {
+                        slides.push({
+                            id: slideId++,
+                            ayahs: currentSlideAyahs
+                        });
+                        currentSlideAyahs = [];
+                    }
+                }
+            }
+
+            if (currentSlideAyahs.length > 0) {
+                slides.push({
+                    id: slideId++,
+                    ayahs: currentSlideAyahs
+                });
+            }
+
+            const totalLabel = document.getElementById('total-slides-label');
+            if (totalLabel) totalLabel.textContent = slides.length;
+
+            const slideInput = document.getElementById('slide-input');
+            if (slideInput) slideInput.max = slides.length;
+        }
+
+        // تعبئة قائمة اختيار السور في لوحة التحكم
+        function populateSurahSelect() {
+            const select = document.getElementById('surah-select');
+            if (!select) return;
+
+            const surahFirstSlide = {};
+            for (let i = 0; i < slides.length; i++) {
+                const sNum = slides[i].ayahs[0].surahNumber;
+                if (!surahFirstSlide[sNum]) {
+                    surahFirstSlide[sNum] = slides[i].id;
+                }
+            }
+
+            select.innerHTML = SURAHS_DATA.map(([name], idx) => {
+                const num = idx + 1;
+                const firstSlideId = surahFirstSlide[num] || 1;
+                return `<option value="${firstSlideId}">${num}. ${name}</option>`;
+            }).join('');
+        }
+
+        // جلب سورة واحدة بسرعة مع مهلة زمنية ومصدر احتياطي
+        async function fetchWithTimeout(url, timeoutMs = 4000) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), timeoutMs);
+            try {
+                const res = await fetch(url, { signal: controller.signal });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                return await res.json();
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+
+        async function fetchSingleSurah(surahNumber) {
+            if (surahsCache[surahNumber]) {
+                return surahsCache[surahNumber];
+            }
+            if (inFlightSurahPromises[surahNumber]) {
+                return inFlightSurahPromises[surahNumber];
+            }
+
+            const promise = (async () => {
+                try {
+                    const data = await fetchWithTimeout(`https://api.alquran.cloud/v1/surah/${surahNumber}/quran-uthmani`, 3500);
+                    if (!data || !data.data || !Array.isArray(data.data.ayahs)) {
+                        throw new Error('Invalid primary response');
+                    }
+                    const parsed = { ayahs: {}, juz: {}, page: {} };
+                    data.data.ayahs.forEach(a => {
+                        parsed.ayahs[a.numberInSurah] = a.text;
+                        parsed.juz[a.numberInSurah] = a.juz;
+                        parsed.page[a.numberInSurah] = a.page;
+                    });
+                    surahsCache[surahNumber] = parsed;
+                    persistSurahsCache();
+                    return parsed;
+                } catch (primaryErr) {
+                    // مصدر احتياطي سريع عبر jsDelivr
+                    const fallbackData = await fetchWithTimeout(`https://cdn.jsdelivr.net/npm/quran-json@3.1.2/dist/surah/${surahNumber}.json`, 4500);
+                    const parsed = { ayahs: {}, juz: {} };
+                    const verses = fallbackData.verses || fallbackData.ayahs || [];
+                    verses.forEach((v, idx) => {
+                        const num = v.id || v.numberInSurah || (idx + 1);
+                        parsed.ayahs[num] = v.text;
+                        parsed.juz[num] = v.juz || 1;
+                        parsed.page[num] = v.page || 1;
+                    });
+                    surahsCache[surahNumber] = parsed;
+                    persistSurahsCache();
+                    return parsed;
+                } finally {
+                    delete inFlightSurahPromises[surahNumber];
+                }
+            })();
+
+            inFlightSurahPromises[surahNumber] = promise;
+            return promise;
+        }
+
+        // فتح فوري لواجهة القراءة دون إبطاء
+        function initApp() {
+            initTheme();
+            buildSlidesIndex();
+            loadUserProgress();
+            populateSurahSelect();
+            updateStatsUI();
+            setupKeyboardAndTouch();
+
+            document.getElementById('error-screen').classList.add('hidden');
+            document.getElementById('loading-screen').classList.add('hidden');
+            document.getElementById('slides-view').classList.remove('hidden');
+
+            renderCurrentSlide();
+        }
+
+        window.addEventListener('DOMContentLoaded', initApp);
+
+        // ==========================================
+        // عرض الشريحة الحالية بعرض سطر مصحف المدينة
+        // ==========================================
+        function toArabicDigits(num) {
+            const arabicNumbers = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+            return num.toString().replace(/\d/g, d => arabicNumbers[d]);
+        }
+
+        async function renderCurrentSlide() {
+            const slide = slides[currentSlideIndex];
+            if (!slide || isRenderingSlide) return;
+            isRenderingSlide = true;
+
+            const container = document.getElementById('ayahs-container');
+            const isSaved = savedSlideIds.has(slide.id);
+
+            try {
+                // التأكد من توفر نصوص السور لهذه الشريحة
+                const neededSurahs = [...new Set(slide.ayahs.map(a => a.surahNumber))];
+                const uncached = neededSurahs.filter(s => !surahsCache[s]);
+                if (uncached.length > 0) {
+                    container.innerHTML = `<p class="text-sm font-sans text-stone-400 text-center py-8">جاري تحميل الآيات...</p>`;
+                    await Promise.all(uncached.map(s => fetchSingleSurah(s)));
+                }
+
+                // تحديث الشريط العلوي
+                const firstAyah = slide.ayahs[0];
+                const lastAyah = slide.ayahs[slide.ayahs.length - 1];
+                const surahInfoText = firstAyah.surahNumber === lastAyah.surahNumber
+                    ? `${firstAyah.surahName} (${toArabicDigits(firstAyah.numberInSurah)} - ${toArabicDigits(lastAyah.numberInSurah)})`
+                    : `${firstAyah.surahName} (${toArabicDigits(firstAyah.numberInSurah)}) • ${lastAyah.surahName} (${toArabicDigits(lastAyah.numberInSurah)})`;
+
+                document.getElementById('slide-surah-info').textContent = surahInfoText;
+                const firstJuz = surahsCache[firstAyah.surahNumber]?.juz?.[firstAyah.numberInSurah] || 1;
+                document.getElementById('slide-juz-badge').textContent = `الجزء ${toArabicDigits(firstJuz)}`;
+                const firstPage = surahsCache[firstAyah.surahNumber]?.page?.[firstAyah.numberInSurah] || 1;
+                const lastPage = surahsCache[lastAyah.surahNumber]?.page?.[lastAyah.numberInSurah] || firstPage;
+                const pageLabel = firstPage === lastPage ? `${firstPage} / 604` : `${firstPage}-${lastPage} / 604`;
+                document.getElementById('slide-page-badge').textContent = `ص ${pageLabel}`;
+                document.getElementById('slide-number-badge').textContent = `${slide.id} / ${slides.length}`;
+                document.getElementById('slide-input').value = slide.id;
+                updateCurrentSurahStatsUI(firstAyah.surahNumber);
+
+                let html = '';
+                let currentParagraph = '';
+                let lastSurah = null;
+                const ayahColors = pickRandomAyahColors(slide.ayahs.length);
+
+                slide.ayahs.forEach((ayah, idx) => {
+                    const rawAyahText = surahsCache[ayah.surahNumber]?.ayahs?.[ayah.numberInSurah] || '';
+                    const ayahColorClass = ayahColors[idx] || 'text-stone-900 dark:text-stone-100';
+
+                    // إذا بدأت سورة جديدة داخل الشريحة
+                    if (ayah.surahNumber !== lastSurah) {
+                        if (currentParagraph) {
+                            html += `<p class="font-quran mb-4">${currentParagraph}</p>`;
+                            currentParagraph = '';
+                        }
+                        if (ayah.numberInSurah === 1 && ayah.surahNumber !== 1) {
+                            html += `<div class="text-center mb-3 mt-1 font-sans">
+                                <span class="inline-block px-3 py-0.5 rounded-full bg-amber-100/80 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-xs font-extrabold">${ayah.surahName}</span>
+                                ${ayah.surahNumber !== 9 ? `<p class="font-quran text-xl sm:text-2xl text-stone-800 dark:text-stone-200 mt-2">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</p>` : ''}
+                            </div>`;
+                        }
+                        lastSurah = ayah.surahNumber;
+                    }
+
+                    currentParagraph += `<span class="${ayahColorClass}">${rawAyahText} <span class="font-bold text-[0.85em] opacity-85">﴿${toArabicDigits(ayah.numberInSurah)}﴾</span></span> `;
+                });
+
+                if (currentParagraph) {
+                    html += `<p class="font-quran">${currentParagraph}</p>`;
+                }
+
+                container.innerHTML = html;
+
+                // التحميل الاستباقي للشريحة التالية في الخلفية ليكون التنقل فورياً
+                const nextSlideObj = slides[currentSlideIndex + 1];
+                if (nextSlideObj) {
+                    nextSlideObj.ayahs.forEach(a => {
+                        if (!surahsCache[a.surahNumber]) fetchSingleSurah(a.surahNumber).catch(() => {});
+                    });
+                }
+            } catch (e) {
+                container.innerHTML = `<div class="text-center font-sans py-6">
+                    <p class="text-xs text-red-500 mb-2">تعذر تحميل نص هذه الشريحة، تحقق من الاتصال.</p>
+                    <button onclick="renderCurrentSlide()" class="px-3 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-bold">إعادة المحاولة</button>
+                </div>`;
+            } finally {
+                isRenderingSlide = false;
+            }
+
+            // إعادة التمرير لأعلى الشريحة عند الانتقال لشريحة جديدة
+            const slideCard = document.getElementById('slide-card');
+            if (slideCard) slideCard.scrollTop = 0;
+
+            // تحديث مظهر زر علامة الصح
+            const checkBtn = document.getElementById('check-btn');
+            const checkIconWrapper = document.getElementById('check-icon-wrapper');
+            const checkBtnText = document.getElementById('check-btn-text');
+
+            if (isSaved) {
+                checkBtn.className = 'group flex-1 max-w-xs py-3 px-5 rounded-2xl font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 transition-all duration-300 shadow-md cursor-pointer bg-blue-600 hover:bg-blue-700 text-white shadow-blue-600/25';
+                checkIconWrapper.className = 'w-6 h-6 rounded-full flex items-center justify-center bg-white text-blue-600 transition-transform group-hover:scale-110';
+                checkBtnText.classList.remove('hidden');
+                checkBtnText.textContent = 'محفوظة';
+            } else {
+                checkBtn.className = 'group flex-1 max-w-xs py-3 px-5 rounded-2xl font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 transition-all duration-300 shadow-sm cursor-pointer bg-white hover:bg-stone-50 dark:bg-stone-900 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-200 border-2 border-stone-200 dark:border-stone-700 hover:border-blue-400';
+                checkIconWrapper.className = 'w-7 h-7 rounded-full flex items-center justify-center bg-stone-200 dark:bg-stone-800 text-stone-600 dark:text-stone-300 transition-all group-hover:scale-110';
+                checkBtnText.classList.add('hidden');
+            }
+
+            document.getElementById('prev-btn').disabled = currentSlideIndex === 0;
+            document.getElementById('next-btn').disabled = currentSlideIndex === slides.length - 1;
+
+            saveUserProgress();
+        }
+
+        // عند الضغط على علامة الصح في الشريحة
+        function toggleCurrentSlideSaved() {
+            const slide = slides[currentSlideIndex];
+            if (!slide) return;
+
+            if (savedSlideIds.has(slide.id)) {
+                savedSlideIds.delete(slide.id);
+            } else {
+                savedSlideIds.add(slide.id);
+            }
+
+            renderCurrentSlide();
+            updateStatsUI();
+        }
+
+        // ==========================================
+        // التنقل بين الشرائح
+        // ==========================================
+        function nextSlide() {
+            if (currentSlideIndex < slides.length - 1) {
+                currentSlideIndex++;
+                renderCurrentSlide();
+            }
+        }
+
+        function prevSlide() {
+            if (currentSlideIndex > 0) {
+                currentSlideIndex--;
+                renderCurrentSlide();
+            }
+        }
+
+        function jumpToSlide(slideNumber) {
+            const num = parseInt(slideNumber, 10);
+            if (!isNaN(num) && num >= 1 && num <= slides.length) {
+                currentSlideIndex = num - 1;
+                closeControlPanel();
+                renderCurrentSlide();
+            } else {
+                const inputEl = document.getElementById('slide-input');
+                if (inputEl) inputEl.value = currentSlideIndex + 1;
+            }
+        }
+
+        function jumpToSurah(startSlideId) {
+            jumpToSlide(startSlideId);
+        }
+
+        function jumpToFirstUnsaved() {
+            for (let i = 0; i < slides.length; i++) {
+                if (!savedSlideIds.has(slides[i].id)) {
+                    currentSlideIndex = i;
+                    closeControlPanel();
+                    renderCurrentSlide();
+                    showToast(`شريحة ${slides[i].id} (أول شريحة غير محفوظة)`, true);
+                    return;
+                }
+            }
+            showToast('ما شاء الله! أتممت حفظ جميع الشرائح!', true);
+        }
+
+        // ==========================================
+        // حساب نسبة الحفظ وإدارة لوحة التحكم المنبثقة
+        // ==========================================
+        function calculateSavedStats() {
+            let savedAyahs = 0;
+            savedSlideIds.forEach(id => {
+                const slide = slides[id - 1];
+                if (slide) {
+                    savedAyahs += slide.ayahs.length;
+                }
+            });
+            const percentage = ((savedAyahs / TOTAL_QURAN_AYAHS) * 100);
+            return {
+                slidesCount: savedSlideIds.size,
+                ayahsCount: savedAyahs,
+                percentageFormatted: percentage.toFixed(2) + '%',
+                percentageShort: percentage.toFixed(1) + '%',
+                percentageNumeric: percentage
+            };
+        }
+
+        // حساب وعرض إحصائيات السورة الحالية بالأرقام فقط
+        function updateCurrentSurahStatsUI(surahNumber) {
+            if (!surahNumber && slides[currentSlideIndex]) {
+                surahNumber = slides[currentSlideIndex].ayahs[0].surahNumber;
+            }
+            if (!surahNumber) return;
+
+            const totalSurahAyahs = SURAHS_DATA[surahNumber - 1][1];
+            let savedSurahAyahs = 0;
+            let totalSurahSlides = 0;
+            let savedSurahSlides = 0;
+
+            for (let i = 0; i < slides.length; i++) {
+                const s = slides[i];
+                const matchingAyahs = s.ayahs.filter(a => a.surahNumber === surahNumber);
+                if (matchingAyahs.length > 0) {
+                    totalSurahSlides++;
+                    if (savedSlideIds.has(s.id)) {
+                        savedSurahSlides++;
+                        savedSurahAyahs += matchingAyahs.length;
+                    }
+                }
+            }
+
+            const slidesPercent = totalSurahSlides > 0
+                ? Math.round((savedSurahSlides / totalSurahSlides) * 100)
+                : 0;
+
+            const ayahsStatEl = document.getElementById('surah-saved-ayahs-stat');
+            const slidesStatEl = document.getElementById('surah-saved-slides-stat');
+            const percentStatEl = document.getElementById('surah-slides-percent-stat');
+
+            if (ayahsStatEl) ayahsStatEl.textContent = `${savedSurahAyahs} / ${totalSurahAyahs}`;
+            if (slidesStatEl) slidesStatEl.textContent = `${savedSurahSlides} / ${totalSurahSlides}`;
+            if (percentStatEl) percentStatEl.textContent = `${slidesPercent}%`;
+        }
+
+        function updateStatsUI() {
+            const stats = calculateSavedStats();
+            const totalDays = slides.length || 2079;
+            const completedDays = stats.slidesCount;
+            const remainingDays = Math.max(0, totalDays - completedDays);
+
+            // تحديث الزر العائم الصغير
+            document.getElementById('floating-progress-badge').textContent = stats.percentageShort;
+            updateCurrentSurahStatsUI();
+
+            // تحديث عداد الأيام داخل لوحة التحكم فقط
+            const remainingDaysEl = document.getElementById('remaining-days-count');
+            if (remainingDaysEl) remainingDaysEl.textContent = `${completedDays} / ${totalDays} يوم (متبقي ${remainingDays})`;
+
+            // تحديث الإحصائيات داخل لوحة التحكم
+            document.getElementById('progress-percentage').textContent = stats.percentageFormatted;
+            document.getElementById('saved-ayahs-count').textContent = stats.ayahsCount;
+            document.getElementById('saved-slides-count').textContent = stats.slidesCount;
+            document.getElementById('progress-bar').style.width = `${Math.min(100, stats.percentageNumeric)}%`;
+            document.getElementById('saved-badge').textContent = stats.slidesCount;
+
+            const clearBtn = document.getElementById('clear-all-btn');
+            if (stats.slidesCount > 0) {
+                clearBtn.classList.remove('hidden');
+            } else {
+                clearBtn.classList.add('hidden');
+            }
+
+            saveUserProgress();
+        }
+
+        function openControlPanel() {
+            updateStatsUI();
+            renderSavedList();
+            const modal = document.getElementById('control-panel-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeControlPanel() {
+            const modal = document.getElementById('control-panel-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // عرض قائمة الشرائح المحفوظة داخل لوحة التحكم
+        async function renderSavedList() {
+            const container = document.getElementById('saved-list-container');
+
+            if (savedSlideIds.size === 0) {
+                container.innerHTML = `
+                    <div class="bg-stone-50 dark:bg-stone-800/40 rounded-2xl border border-stone-200/70 dark:border-stone-800 p-6 text-center">
+                        <p class="text-xs sm:text-sm font-bold text-stone-600 dark:text-stone-300 mb-1">قائمة المحفوظات فارغة حالياً</p>
+                        <p class="text-xs text-stone-400">اضغط على علامة الصح (✓) أسفل أي شريحة لإضافتها هنا.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const sortedIds = Array.from(savedSlideIds).sort((a, b) => a - b);
+
+            // جلب أي سورة غير مخزنة للشرائح المحفوظة
+            const neededSurahs = new Set();
+            sortedIds.forEach(id => {
+                const s = slides[id - 1];
+                if (s) s.ayahs.forEach(a => { if (!surahsCache[a.surahNumber]) neededSurahs.add(a.surahNumber); });
+            });
+            if (neededSurahs.size > 0) {
+                await Promise.all([...neededSurahs].map(sNum => fetchSingleSurah(sNum).catch(() => {})));
+            }
+
+            container.innerHTML = sortedIds.map(id => {
+                const slide = slides[id - 1];
+                if (!slide) return '';
+
+                const firstAyah = slide.ayahs[0];
+                const lastAyah = slide.ayahs[slide.ayahs.length - 1];
+                const title = firstAyah.surahNumber === lastAyah.surahNumber
+                    ? `${firstAyah.surahName} (${firstAyah.numberInSurah} - ${lastAyah.numberInSurah})`
+                    : `${firstAyah.surahName} (${firstAyah.numberInSurah}) - ${lastAyah.surahName} (${lastAyah.numberInSurah})`;
+
+                const ayahsText = slide.ayahs.map(a => {
+                    const txt = surahsCache[a.surahNumber]?.ayahs?.[a.numberInSurah] || '';
+                    return `${txt} ﴿${toArabicDigits(a.numberInSurah)}﴾`;
+                }).join(' ');
+
+                return `
+                    <div class="bg-stone-50 dark:bg-stone-800/50 rounded-2xl border border-stone-200/80 dark:border-stone-800 p-3.5">
+                        <div class="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-stone-200/60 dark:border-stone-700/60">
+                            <div class="flex items-center gap-2">
+                                <span class="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 text-[11px] font-extrabold">
+                                    #${slide.id}
+                                </span>
+                                <span class="text-xs font-bold text-stone-800 dark:text-stone-200">${title}</span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button onclick="jumpToSlide(${slide.id})" class="px-2.5 py-1 rounded-lg bg-white dark:bg-stone-800 hover:bg-emerald-50 text-stone-700 dark:text-stone-300 text-[11px] font-bold border border-stone-200 dark:border-stone-700 cursor-pointer">
+                                    فتح
+                                </button>
+                                <button onclick="removeSavedFromList(${slide.id})" class="px-2.5 py-1 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-[11px] font-bold cursor-pointer">
+                                    حذف
+                                </button>
+                            </div>
+                        </div>
+                        <p class="font-quran text-base sm:text-lg leading-[2] text-stone-800 dark:text-stone-200">
+                            ${ayahsText}
+                        </p>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function removeSavedFromList(slideId) {
+            savedSlideIds.delete(slideId);
+            updateStatsUI();
+            renderSavedList();
+            if (slides[currentSlideIndex] && slides[currentSlideIndex].id === slideId) {
+                renderCurrentSlide();
+            }
+            showToast(`تمت إزالة الشريحة ${slideId} من المحفوظات`, false);
+        }
+
+        // ==========================================
+        // نافذة تأكيد المسح والإشعارات المنبثقة
+        // ==========================================
+        function openResetModal() {
+            const modal = document.getElementById('reset-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeResetModal() {
+            const modal = document.getElementById('reset-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmResetAll() {
+            savedSlideIds.clear();
+            updateStatsUI();
+            renderSavedList();
+            renderCurrentSlide();
+            closeResetModal();
+            showToast('تم مسح جميع المحفوظات وإعادة الضبط', false);
+        }
+
+        let toastTimeout;
+        function showToast(message, isSuccess = true) {
+            const toast = document.getElementById('toast');
+            const toastIcon = document.getElementById('toast-icon');
+            const toastText = document.getElementById('toast-text');
+
+            toastText.textContent = message;
+            toastIcon.textContent = isSuccess ? '✓' : '!';
+            toastIcon.className = isSuccess 
+                ? 'text-emerald-400 dark:text-emerald-600 font-extrabold' 
+                : 'text-amber-400 dark:text-amber-600 font-extrabold';
+
+            toast.classList.remove('opacity-0', 'translate-y-4');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-4');
+                toast.classList.remove('opacity-100', 'translate-y-0');
+            }, 2500);
+        }
+
+        // ==========================================
+        // دعم لوحة المفاتيح والسحب باللمس (Swipe) للجوال
+        // ==========================================
+        function setupKeyboardAndTouch() {
+            document.addEventListener('keydown', (e) => {
+                if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+                if (!document.getElementById('control-panel-modal').classList.contains('hidden')) {
+                    if (e.key === 'Escape') closeControlPanel();
+                    return;
+                }
+
+                if (e.key === 'ArrowLeft') {
+                    nextSlide();
+                } else if (e.key === 'ArrowRight') {
+                    prevSlide();
+                } else if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    toggleCurrentSlideSaved();
+                }
+            });
+
+            const slideCard = document.getElementById('slide-card');
+            slideCard.addEventListener('touchstart', (e) => {
+                touchStartX = e.changedTouches[0].screenX;
+            }, { passive: true });
+
+            slideCard.addEventListener('touchend', (e) => {
+                touchEndX = e.changedTouches[0].screenX;
+                handleSwipe();
+            }, { passive: true });
+        }
+
+        function handleSwipe() {
+            const swipeThreshold = 60;
+            const diff = touchEndX - touchStartX;
+            // في الواجهة العربية (RTL): السحب لليمين ينقل للشريحة التالية، ولليسار للشريحة السابقة
+            if (diff > swipeThreshold) {
+                nextSlide();
+            } else if (diff < -swipeThreshold) {
+                prevSlide();
+            }
+        }
+    </script>
+</body>
+</html>
