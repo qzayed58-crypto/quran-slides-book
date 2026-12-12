@@ -21,16 +21,54 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Verify Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f "$ANDROID_HOME/platforms/android-34/android.jar"
+          apksigner="$(find "$ANDROID_HOME/build-tools" -mindepth 2 -maxdepth 2 -type f -name apksigner -print | sort -V | tail -n 1)"
+          test -n "$apksigner" && test -x "$apksigner"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-      - name: Verify Android SDK
-        run: test -f "$ANDROID_HOME/platforms/android-34/android.jar"
-      - name: Build APK
+      - name: Build pull request without signing secrets
+        if: github.event_name == 'pull_request'
         run: ./gradlew --no-daemon assembleDebug
-      - name: Upload APK
+      - name: Restore original signing key
+        if: github.event_name != 'pull_request'
+        env:
+          QURAN_KEYSTORE_B64: ${{ secrets.QURAN_SLIDES_ANDROID_KEYSTORE_B64_20261212 }}
+        run: |
+          test -n "$QURAN_KEYSTORE_B64" || { echo 'Missing Android signing secret'; exit 1; }
+          echo "$QURAN_KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/quran-signing.keystore"
+          chmod 600 "$RUNNER_TEMP/quran-signing.keystore"
+      - name: Build signed release APK
+        if: github.event_name != 'pull_request'
+        env:
+          QURAN_KEYSTORE_PATH: ${{ runner.temp }}/quran-signing.keystore
+          QURAN_KEYSTORE_PASSWORD: android
+          QURAN_KEY_ALIAS: androiddebugkey
+          QURAN_KEY_PASSWORD: android
+        run: ./gradlew --no-daemon assembleRelease
+      - name: Verify release signing certificate and prepare artifact
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/release/app-release.apk
+          apksigner="$(find "$ANDROID_HOME/build-tools" -mindepth 2 -maxdepth 2 -type f -name apksigner -print | sort -V | tail -n 1)"
+          "$apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/cert.txt"
+          grep -Fi '9ca4ab20e4c0cd04a632ceef2717379ecdb8413260201b4a3e834d464f4459d8' "$RUNNER_TEMP/cert.txt"
+          mkdir -p dist
+          cp "$apk" dist/aya-android.apk
+          sha256sum dist/aya-android.apk > dist/SHA256SUMS.txt
+      - name: Upload signed APK
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: quran-slides-book-android-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: aya-android-signed
+          path: dist/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
+      - name: Remove temporary signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/quran-signing.keystore"

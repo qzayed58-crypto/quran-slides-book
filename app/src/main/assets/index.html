@@ -3,13 +3,29 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>كتاب شرائح القرآن الكريم - رفيق الحفظ</title>
+    <title>آية</title>
     <!-- تحميل خط أميري للقرآن الكريم وخط تجوال للواجهة -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
     <!-- تحميل مكتبة Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* نافذة التفسير فقط؛ لا تغيّر خلفية أو إطار صفحة القراءة */
+        .tafsir-ayah {
+            cursor: pointer;
+            border-radius: .45rem;
+            -webkit-tap-highlight-color: transparent;
+            transition: background-color .15s ease, box-shadow .15s ease;
+        }
+        .tafsir-ayah:focus-visible, .tafsir-ayah.is-pressing {
+            outline: 2px solid rgba(217,119,6,.7);
+            outline-offset: 3px;
+            background-color: rgba(245,158,11,.12);
+        }
+        #tafsir-modal { overscroll-behavior: contain; }
+    </style>
+
     <!-- إعدادات Tailwind المخصصة -->
     <script>
         tailwind.config = {
@@ -245,6 +261,29 @@
         </div>
     </div>
 
+    <!-- نافذة تفسير الآية (فوق الصفحة دون انتقال) -->
+    <div id="tafsir-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="tafsir-modal-title">
+        <div class="w-full max-w-xl max-h-[88dvh] overflow-hidden rounded-3xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-2xl">
+            <div class="flex items-center justify-between gap-3 px-5 py-4 border-b border-stone-100 dark:border-stone-800">
+                <div>
+                    <h2 id="tafsir-modal-title" class="text-base font-extrabold text-stone-900 dark:text-white">تفسير الآية</h2>
+                    <p id="tafsir-modal-reference" class="mt-1 text-xs font-bold text-amber-700 dark:text-amber-400"></p>
+                </div>
+                <button id="tafsir-close-btn" type="button" class="shrink-0 p-2 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-red-100 hover:text-red-600 transition-all" aria-label="إغلاق نافذة التفسير" title="إغلاق">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div class="max-h-[calc(88dvh-76px)] overflow-y-auto px-5 py-5">
+                <p id="tafsir-translation" dir="rtl" class="text-[1.08rem] leading-[2.05] text-stone-800 dark:text-stone-100 whitespace-pre-wrap"></p>
+                <p id="tafsir-footnotes" dir="rtl" class="hidden mt-4 pt-4 border-t border-stone-200 dark:border-stone-800 text-sm leading-8 text-stone-600 dark:text-stone-300 whitespace-pre-wrap"></p>
+                <div class="mt-5 pt-4 border-t border-stone-200 dark:border-stone-800 text-[11px] leading-6 text-stone-500 dark:text-stone-400">
+                    <p id="tafsir-attribution"></p>
+                    <a id="tafsir-source-link" class="break-all text-emerald-700 dark:text-emerald-400 underline" href="https://quranenc.com/ar/browse/arabic_moyassar" target="_blank" rel="noopener noreferrer">https://quranenc.com/ar/browse/arabic_moyassar</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- إشعار منبثق -->
     <div id="toast" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 -translate-y-4 transition-all duration-300">
         <div class="px-4 py-2 rounded-2xl bg-stone-900/95 dark:bg-stone-100/95 text-white dark:text-stone-900 font-bold text-xs shadow-xl flex items-center gap-2">
@@ -315,6 +354,15 @@
         let touchStartX = 0;
         let touchEndX = 0;
         let inFlightSurahPromises = {};
+        let tafsirModalLastFocus = null;
+        let tafsirPressTimer = null;
+        let tafsirPressMoved = false;
+        let tafsirSuppressClick = false;
+        let tafsirPointerStartX = 0;
+        let tafsirPointerStartY = 0;
+        let tafsirInteractionsBound = false;
+        let tafsirRequestId = 0;
+        const TAFSIR_SOURCE_URL = 'https://quranenc.com/ar/browse/arabic_moyassar';
 
         // قائمة ألوان واضحة ومتباينة للآيات الكاملة في الوضع النهاري والليلي
         const AYAH_RANDOM_COLORS = [
@@ -450,10 +498,11 @@
 
             const surahFirstSlide = {};
             for (let i = 0; i < slides.length; i++) {
-                const sNum = slides[i].ayahs[0].surahNumber;
-                if (!surahFirstSlide[sNum]) {
-                    surahFirstSlide[sNum] = slides[i].id;
-                }
+                slides[i].ayahs.forEach(ayah => {
+                    if (!surahFirstSlide[ayah.surahNumber]) {
+                        surahFirstSlide[ayah.surahNumber] = slides[i].id;
+                    }
+                });
             }
 
             select.innerHTML = SURAHS_DATA.map(([name], idx) => {
@@ -530,6 +579,7 @@
             populateSurahSelect();
             updateStatsUI();
             setupKeyboardAndTouch();
+            bindTafsirInteractions();
 
             document.getElementById('error-screen').classList.add('hidden');
             document.getElementById('loading-screen').classList.add('hidden');
@@ -583,8 +633,8 @@
                 document.getElementById('slide-input').value = slide.id;
                 updateCurrentSurahStatsUI(firstAyah.surahNumber);
 
-                let html = '';
-                let currentParagraph = '';
+                container.textContent = '';
+                let currentParagraph = null;
                 let lastSurah = null;
                 const ayahColors = pickRandomAyahColors(slide.ayahs.length);
 
@@ -592,29 +642,45 @@
                     const rawAyahText = surahsCache[ayah.surahNumber]?.ayahs?.[ayah.numberInSurah] || '';
                     const ayahColorClass = ayahColors[idx] || 'text-stone-900 dark:text-stone-100';
 
-                    // إذا بدأت سورة جديدة داخل الشريحة
                     if (ayah.surahNumber !== lastSurah) {
-                        if (currentParagraph) {
-                            html += `<p class="font-quran mb-4">${currentParagraph}</p>`;
-                            currentParagraph = '';
-                        }
+                        if (currentParagraph) container.appendChild(currentParagraph);
+                        currentParagraph = document.createElement('p');
+                        currentParagraph.className = 'font-quran mb-4';
                         if (ayah.numberInSurah === 1 && ayah.surahNumber !== 1) {
-                            html += `<div class="text-center mb-3 mt-1 font-sans">
-                                <span class="inline-block px-3 py-0.5 rounded-full bg-amber-100/80 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-xs font-extrabold">${ayah.surahName}</span>
-                                ${ayah.surahNumber !== 9 ? `<p class="font-quran text-xl sm:text-2xl text-stone-800 dark:text-stone-200 mt-2">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</p>` : ''}
-                            </div>`;
+                            const heading = document.createElement('div');
+                            heading.className = 'text-center mb-3 mt-1 font-sans';
+                            const label = document.createElement('span');
+                            label.className = 'inline-block px-3 py-0.5 rounded-full bg-amber-100/80 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-xs font-extrabold';
+                            label.textContent = ayah.surahName;
+                            heading.appendChild(label);
+                            if (ayah.surahNumber !== 9) {
+                                const basmala = document.createElement('p');
+                                basmala.className = 'font-quran text-xl sm:text-2xl text-stone-800 dark:text-stone-200 mt-2';
+                                basmala.textContent = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
+                                heading.appendChild(basmala);
+                            }
+                            container.appendChild(heading);
                         }
                         lastSurah = ayah.surahNumber;
                     }
 
-                    currentParagraph += `<span class="${ayahColorClass}">${rawAyahText} <span class="font-bold text-[0.85em] opacity-85">﴿${toArabicDigits(ayah.numberInSurah)}﴾</span></span> `;
+                    const ayahSpan = document.createElement('span');
+                    ayahSpan.className = `${ayahColorClass} tafsir-ayah`;
+                    ayahSpan.tabIndex = 0;
+                    ayahSpan.setAttribute('role', 'button');
+                    ayahSpan.setAttribute('aria-label', `تفسير ${ayah.surahName} الآية ${ayah.numberInSurah}`);
+                    ayahSpan.dataset.surah = String(ayah.surahNumber).padStart(3, '0');
+                    ayahSpan.dataset.aya = String(ayah.numberInSurah);
+                    ayahSpan.textContent = `${rawAyahText} `;
+                    const numberSpan = document.createElement('span');
+                    numberSpan.className = 'font-bold text-[0.85em] opacity-85';
+                    numberSpan.textContent = `﴿${toArabicDigits(ayah.numberInSurah)}﴾`;
+                    ayahSpan.appendChild(numberSpan);
+                    currentParagraph.appendChild(ayahSpan);
+                    currentParagraph.appendChild(document.createTextNode(' '));
                 });
 
-                if (currentParagraph) {
-                    html += `<p class="font-quran">${currentParagraph}</p>`;
-                }
-
-                container.innerHTML = html;
+                if (currentParagraph) container.appendChild(currentParagraph);
 
                 // التحميل الاستباقي للشريحة التالية في الخلفية ليكون التنقل فورياً
                 const nextSlideObj = slides[currentSlideIndex + 1];
@@ -656,6 +722,98 @@
             document.getElementById('next-btn').disabled = currentSlideIndex === slides.length - 1;
 
             saveUserProgress();
+        }
+
+        async function openTafsirForAyah(surah, aya, trigger) {
+            const requestId = ++tafsirRequestId;
+            const modal = document.getElementById('tafsir-modal');
+            const translation = document.getElementById('tafsir-translation');
+            const footnotes = document.getElementById('tafsir-footnotes');
+            const reference = document.getElementById('tafsir-modal-reference');
+            const attribution = document.getElementById('tafsir-attribution');
+            tafsirModalLastFocus = trigger || document.activeElement;
+            translation.textContent = 'جاري فتح التفسير المحلي…';
+            footnotes.textContent = '';
+            footnotes.classList.add('hidden');
+            reference.textContent = `سورة ${SURAHS_DATA[Number(surah) - 1]?.[0] || ''} • الآية ${toArabicDigits(aya)}`;
+            attribution.textContent = 'التفسير الميسر v1.0.1 — صادر عن مجمع الملك فهد لطباعة المصحف الشريف بالمدينة المنورة — المصدر: QuranEnc.com';
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            try {
+                const response = await fetch(`tafsir/${String(surah).padStart(3, '0')}.json`, { cache: 'no-store' });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const payload = await response.json();
+                const row = Array.isArray(payload.result) ? payload.result.find(item => String(item.sura) === String(Number(surah)) && String(item.aya) === String(Number(aya))) : null;
+                if (!row) throw new Error('Missing tafsir row');
+                if (requestId !== tafsirRequestId) return;
+                translation.textContent = row.translation || '';
+                if (row.footnotes) { footnotes.textContent = row.footnotes; footnotes.classList.remove('hidden'); }
+                document.getElementById('tafsir-source-link').href = TAFSIR_SOURCE_URL;
+            } catch (error) {
+                if (requestId !== tafsirRequestId) return;
+                translation.textContent = 'تعذر فتح ملف التفسير المحلي لهذه الآية.';
+            }
+            if (!modal.classList.contains('hidden')) document.getElementById('tafsir-close-btn').focus();
+        }
+
+        function closeTafsirModal() {
+            tafsirRequestId++;
+            const modal = document.getElementById('tafsir-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            if (tafsirModalLastFocus && typeof tafsirModalLastFocus.focus === 'function') tafsirModalLastFocus.focus();
+            tafsirModalLastFocus = null;
+        }
+
+        function getAyahTarget(event) {
+            return event.target.closest && event.target.closest('.tafsir-ayah');
+        }
+
+        function bindTafsirInteractions() {
+            const container = document.getElementById('ayahs-container');
+            const modal = document.getElementById('tafsir-modal');
+            document.getElementById('tafsir-close-btn').addEventListener('click', closeTafsirModal);
+            modal.addEventListener('click', (event) => { if (event.target === modal) closeTafsirModal(); });
+            container.addEventListener('pointerdown', (event) => {
+                const target = getAyahTarget(event);
+                if (!target || event.pointerType === 'mouse' && event.button !== 0) return;
+                tafsirPressMoved = false;
+                tafsirSuppressClick = false;
+                tafsirPointerStartX = event.clientX;
+                tafsirPointerStartY = event.clientY;
+                target.classList.add('is-pressing');
+                tafsirPressTimer = setTimeout(() => {
+                    if (!tafsirPressMoved) {
+                        tafsirSuppressClick = true;
+                        openTafsirForAyah(target.dataset.surah, target.dataset.aya, target);
+                    }
+                }, 250);
+            });
+            container.addEventListener('pointermove', (event) => {
+                if (event.pointerType === 'touch' && (Math.abs(event.clientX - tafsirPointerStartX) > 10 || Math.abs(event.clientY - tafsirPointerStartY) > 10)) {
+                    tafsirPressMoved = true; clearTimeout(tafsirPressTimer);
+                    const target = getAyahTarget(event); if (target) target.classList.remove('is-pressing');
+                }
+            });
+            const clearPress = (event) => {
+                const target = getAyahTarget(event);
+                clearTimeout(tafsirPressTimer);
+                if (target) target.classList.remove('is-pressing');
+            };
+            container.addEventListener('pointerup', clearPress);
+            container.addEventListener('pointercancel', clearPress);
+            container.addEventListener('click', (event) => {
+                const target = getAyahTarget(event);
+                if (!target) return;
+                if (tafsirSuppressClick) { tafsirSuppressClick = false; event.preventDefault(); return; }
+                openTafsirForAyah(target.dataset.surah, target.dataset.aya, target);
+            });
+            container.addEventListener('keydown', (event) => {
+                const target = getAyahTarget(event);
+                if (target && (event.key === 'Enter' || event.key === ' ')) {
+                    event.preventDefault(); openTafsirForAyah(target.dataset.surah, target.dataset.aya, target);
+                }
+            });
         }
 
         // عند الضغط على علامة الصح في الشريحة
@@ -951,6 +1109,10 @@
         function setupKeyboardAndTouch() {
             document.addEventListener('keydown', (e) => {
                 if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+                if (!document.getElementById('tafsir-modal').classList.contains('hidden')) {
+                    if (e.key === 'Escape') closeTafsirModal();
+                    return;
+                }
                 if (!document.getElementById('control-panel-modal').classList.contains('hidden')) {
                     if (e.key === 'Escape') closeControlPanel();
                     return;

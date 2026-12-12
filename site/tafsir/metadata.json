@@ -1,0 +1,15 @@
+{
+  "title": "التفسير الميسر",
+  "publisher": "مجمع الملك فهد لطباعة المصحف الشريف بالمدينة المنورة",
+  "provider": "QuranEnc.com",
+  "translationKey": "arabic_moyassar",
+  "version": "1.0.1",
+  "lastUpdate": 1794228852,
+  "surahCount": 114,
+  "ayahCount": 6236,
+  "sourcePage": "https://quranenc.com/ar/browse/arabic_moyassar",
+  "apiBase": "https://quranenc.com/api/v1",
+  "apiRoute": "/translation/sura/arabic_moyassar/{surah_number}",
+  "reuseTerms": "https://quranenc.com/ar/home/about/conditions",
+  "transcriptNote": "Per-surah JSON files preserve the complete QuranEnc API result rows and their transcript fields (id, sura, aya, arabic_text, translation, footnotes). Tafsir wording is unmodified."
+}

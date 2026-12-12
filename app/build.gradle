@@ -6,17 +6,43 @@ android {
     namespace 'com.yaman.quranslides'
     compileSdk 34
 
+    def signingEnvironment = [
+            'QURAN_KEYSTORE_PATH',
+            'QURAN_KEYSTORE_PASSWORD',
+            'QURAN_KEY_ALIAS',
+            'QURAN_KEY_PASSWORD'
+    ]
+    def hasReleaseSigning = signingEnvironment.every { key ->
+        def value = System.getenv(key)
+        value != null && !value.trim().isEmpty()
+    }
+
     defaultConfig {
         applicationId 'com.yaman.quranslides'
         minSdk 23
         targetSdk 34
-        versionCode 1
-        versionName '1.0.0'
+        versionCode 2
+        versionName '1.1.0'
+    }
+
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile file(System.getenv('QURAN_KEYSTORE_PATH'))
+                storePassword System.getenv('QURAN_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('QURAN_KEY_ALIAS')
+                keyPassword System.getenv('QURAN_KEY_PASSWORD')
+            }
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
+            debuggable false
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 
