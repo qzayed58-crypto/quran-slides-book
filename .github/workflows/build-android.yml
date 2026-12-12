@@ -60,7 +60,7 @@ jobs:
           grep -Fi '9ca4ab20e4c0cd04a632ceef2717379ecdb8413260201b4a3e834d464f4459d8' "$RUNNER_TEMP/cert.txt"
           mkdir -p dist
           cp "$apk" dist/aya-android.apk
-          sha256sum dist/aya-android.apk > dist/SHA256SUMS.txt
+          (cd dist && sha256sum aya-android.apk > SHA256SUMS.txt)
       - name: Upload signed APK
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
