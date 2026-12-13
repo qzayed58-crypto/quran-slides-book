@@ -43,7 +43,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
-    private static final String CURRENT_VERSION = "1.1.0";
+    private static final String CURRENT_VERSION = "1.1.1";
     private static final String RELEASES_API =
             "https://api.github.com/repos/qzayed58-crypto/quran-slides-book/releases/latest";
     private static final String DOWNLOAD_BASE =
@@ -166,7 +166,7 @@ public class MainActivity extends Activity {
             connection.setInstanceFollowRedirects(true);
             connection.setRequestProperty("Accept", "application/vnd.github+json");
             connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
-            connection.setRequestProperty("User-Agent", "QuranSlidesAndroid/1.1.0");
+            connection.setRequestProperty("User-Agent", "QuranSlidesAndroid/1.1.1");
             if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) return null;
             try (InputStream stream = connection.getInputStream();
                  BufferedReader reader = new BufferedReader(new InputStreamReader(stream))) {
