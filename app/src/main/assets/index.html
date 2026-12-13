@@ -24,6 +24,23 @@
             background-color: rgba(245,158,11,.12);
         }
         #tafsir-modal { overscroll-behavior: contain; }
+        .weekly-pages-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+        .weekly-mushaf-page { width: 100%; max-width: 820px; margin-inline: auto; padding-inline: clamp(.5rem, 3.8vw, 1.5rem); background: transparent; border: 0; box-shadow: none; }
+        .mushaf-page-label { text-align: center; margin: 0 0 .35rem; color: #92400e; font: 700 .72rem/1.4 Tajawal, sans-serif; }
+        .dark .mushaf-page-label { color: #fbbf24; }
+        .mushaf-page-lines { display: grid; grid-template-rows: repeat(15, minmax(1.55rem, auto)); direction: rtl; }
+        .mushaf-page-line { display: flex; align-items: center; justify-content: space-between; gap: .12em; min-width: 0; white-space: nowrap; overflow: visible; color: #181715; font-family: 'Amiri Quran', Amiri, serif; font-size: 18px; line-height: 1.15; }
+        .dark .mushaf-page-line { color: #f5f5f4; }
+        .mushaf-page-line--header, .mushaf-page-line--basmala { justify-content: center; text-align: center; color: #065f46; }
+        .dark .mushaf-page-line--header, .dark .mushaf-page-line--basmala { color: #a7f3d0; }
+        .mushaf-page-line--header { font-family: Amiri, serif; font-weight: 700; }
+        .mushaf-page-line--basmala { font-size: .95em; }
+        .mushaf-word { flex: 0 0 auto; }
+        .weekly-page-gap { height: 1.6rem; }
+        @media (max-width: 480px) {
+            .mushaf-page-lines { grid-template-rows: repeat(15, minmax(1.38rem, auto)); }
+            .mushaf-page-line { font-size: 15px; }
+        }
     </style>
 
     <!-- إعدادات Tailwind المخصصة -->
@@ -152,6 +169,30 @@
             </div>
         </section>
 
+        <!-- نمط مصحف الصفحات: صفحتان لكل أسبوع، مع بقاء نمط الآيات الثلاث مستقلاً -->
+        <section id="pages-view" class="hidden flex-1 w-full h-full flex flex-col overflow-hidden">
+            <header class="shrink-0 px-3 sm:px-5 pt-2 pb-1 pr-24 sm:pr-28 text-center">
+                <h2 id="page-week-title" class="text-sm sm:text-base font-extrabold text-emerald-800 dark:text-emerald-300">الأسبوع ١ • ص ١–٢</h2>
+                <p id="page-week-subtitle" class="text-[11px] sm:text-xs text-stone-500 dark:text-stone-400">صفحتان للحفظ هذا الأسبوع</p>
+            </header>
+            <div id="weekly-pages-container" class="weekly-pages-scroll flex-1 w-full px-1 sm:px-3 py-1">
+                <div class="py-16 text-center text-sm font-bold text-stone-500">جارٍ تحميل صفحتي الأسبوع...</div>
+            </div>
+            <footer class="shrink-0 flex items-center justify-center gap-2 sm:gap-4 px-3 pt-1 pb-2">
+                <button id="page-prev-week-btn" onclick="changePageWeek(-1)" title="الأسبوع السابق" class="p-3 sm:px-5 sm:py-3 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 hover:bg-stone-100 dark:hover:bg-stone-800 disabled:opacity-30 disabled:pointer-events-none font-bold text-stone-700 dark:text-stone-200 shadow-sm flex items-center justify-center gap-1.5 transition-all">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                    <span class="hidden sm:inline text-sm">السابق</span>
+                </button>
+                <button id="page-week-save-btn" onclick="toggleCurrentPageWeekSaved()" class="flex-1 max-w-xs py-3 px-5 rounded-2xl bg-white dark:bg-stone-900 border-2 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 font-extrabold text-sm sm:text-base shadow-sm transition-all">
+                    حفظ الأسبوع
+                </button>
+                <button id="page-next-week-btn" onclick="changePageWeek(1)" title="الأسبوع التالي" class="p-3 sm:px-5 sm:py-3 rounded-2xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-30 disabled:pointer-events-none font-bold text-white shadow-md flex items-center justify-center gap-1.5 transition-all">
+                    <span class="hidden sm:inline text-sm">التالي</span>
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                </button>
+            </footer>
+        </section>
+
     </main>
 
     <!-- لوحة التحكم المنبثقة (تجمع التقدم، الإعدادات، التنقل السريع، والمحفوظات) -->
@@ -181,9 +222,53 @@
 
             <!-- جسم اللوحة القابل للتمرير داخلياً -->
             <div class="p-5 overflow-y-auto space-y-5 flex-1">
-                
+
+                <!-- اختيار نمط المصحف: الخيار الأول هو النمط الحالي بلا تغيير -->
+                <section class="rounded-2xl border border-stone-200 dark:border-stone-800 bg-stone-50/80 dark:bg-stone-800/40 p-4 space-y-3">
+                    <h3 class="text-sm font-extrabold text-stone-800 dark:text-stone-100">نوع المصحف</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <button id="reading-mode-ayahs" type="button" onclick="setReadingMode('ayahs')" aria-pressed="true" class="w-full text-right rounded-2xl border-2 p-3 transition-all">
+                            <span class="block text-xs font-extrabold">١. مصحف الآيات الثلاث</span>
+                            <span class="block mt-1 text-[11px] leading-relaxed opacity-75">النمط الحالي — كل شريحة ٣ آيات</span>
+                        </button>
+                        <button id="reading-mode-pages" type="button" onclick="setReadingMode('pages')" aria-pressed="false" class="w-full text-right rounded-2xl border-2 p-3 transition-all">
+                            <span class="block text-xs font-extrabold">٢. مصحف الصفحات</span>
+                            <span class="block mt-1 text-[11px] leading-relaxed opacity-75">صفحتان أسبوعيًا • تخطيط مصحف المدينة</span>
+                        </button>
+                    </div>
+                </section>
+
+                <section id="page-mode-panel" class="hidden space-y-4">
+                    <div class="bg-gradient-to-br from-emerald-800 to-emerald-950 text-white rounded-2xl p-4 shadow-md">
+                        <div class="flex items-center justify-between gap-3">
+                            <span class="text-xs font-bold text-emerald-100">الأسابيع المحفوظة</span>
+                            <strong id="page-saved-count" class="text-xl font-extrabold text-amber-300">٠ / ٣٠٢</strong>
+                        </div>
+                        <div class="w-full h-2 bg-black/30 rounded-full overflow-hidden mt-3">
+                            <div id="page-progress-bar" class="h-full bg-amber-400 rounded-full transition-all" style="width:0%"></div>
+                        </div>
+                        <p class="mt-2 text-[11px] text-emerald-100">كل أسبوع صفحتان متتاليتان من مصحف المدينة المنورة.</p>
+                    </div>
+                    <div class="bg-stone-50 dark:bg-stone-800/40 rounded-2xl border border-stone-200/80 dark:border-stone-800 p-4 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="text-xs font-extrabold text-stone-800 dark:text-stone-200">التنقل بين الأسابيع</h3>
+                            <button type="button" onclick="jumpToFirstUnsavedPageWeek()" class="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">أكمل من حيث توقفت</button>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <input id="page-week-input" type="number" min="1" max="302" value="1" onkeydown="if(event.key==='Enter') jumpToPageWeek(this.value)" aria-label="رقم أسبوع الحفظ" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-xs font-bold text-stone-800 dark:text-stone-200 focus:outline-none focus:border-emerald-600">
+                            <button type="button" onclick="jumpToPageWeek(document.getElementById('page-week-input').value)" class="px-3.5 py-2 rounded-xl bg-stone-800 dark:bg-stone-700 text-white text-xs font-bold shrink-0">انتقال</button>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-sm font-extrabold text-stone-800 dark:text-stone-200">سجل الأسابيع المحفوظة</h3>
+                        </div>
+                        <div id="page-saved-list" class="space-y-2"></div>
+                    </div>
+                </section>
+
                 <!-- بطاقة نسبة التقدم -->
-                <div class="bg-gradient-to-br from-emerald-800 to-emerald-950 text-white rounded-2xl p-4 sm:p-5 shadow-md">
+                <div id="ayah-progress-panel" data-ayah-panel class="bg-gradient-to-br from-emerald-800 to-emerald-950 text-white rounded-2xl p-4 sm:p-5 shadow-md">
                     <div class="flex items-center justify-between mb-2">
                         <span class="text-xs sm:text-sm font-bold text-emerald-100">نسبة الحفظ من القرآن الكريم</span>
                         <span id="progress-percentage" class="text-2xl font-extrabold text-amber-300">0.00%</span>
@@ -202,7 +287,7 @@
                 </div>
 
                 <!-- قسم التنقل السريع (السورة ورقم الشريحة والمتابعة) -->
-                <div class="bg-stone-50 dark:bg-stone-800/40 rounded-2xl border border-stone-200/80 dark:border-stone-800 p-4 space-y-3">
+                <div id="ayah-navigation-panel" data-ayah-panel class="bg-stone-50 dark:bg-stone-800/40 rounded-2xl border border-stone-200/80 dark:border-stone-800 p-4 space-y-3">
                     <div class="flex items-center justify-between">
                         <h3 class="text-xs sm:text-sm font-extrabold text-stone-800 dark:text-stone-200">التنقل السريع</h3>
                         <button onclick="jumpToFirstUnsaved()" class="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm transition-all cursor-pointer">
@@ -229,7 +314,7 @@
                 </div>
 
                 <!-- قسم التعريف بجانب الأقسام الأولى -->
-                <div class="bg-amber-50/70 dark:bg-amber-950/20 rounded-2xl border border-amber-200/70 dark:border-amber-900/40 p-4">
+                <div id="ayah-intro-panel" data-ayah-panel class="bg-amber-50/70 dark:bg-amber-950/20 rounded-2xl border border-amber-200/70 dark:border-amber-900/40 p-4">
                     <h3 class="text-xs sm:text-sm font-extrabold text-amber-900 dark:text-amber-300 mb-1.5 flex items-center gap-1.5">
                         <svg class="w-4 h-4 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
@@ -242,7 +327,7 @@
                 </div>
 
                 <!-- قسم المحفوظات داخل اللوحة -->
-                <div>
+                <div id="ayah-saved-panel" data-ayah-panel>
                     <div class="flex items-center justify-between mb-3">
                         <h3 class="text-sm font-extrabold text-stone-800 dark:text-stone-200 flex items-center gap-2">
                             <span>سجل المحفوظات</span>
@@ -318,6 +403,11 @@
         const CURRENT_SLIDE_KEY = 'quran_slides_book_current_slide_v1';
         const THEME_KEY = 'quran_slides_book_theme_v1';
         const QURAN_CACHE_KEY = 'quran_slides_book_surahs_cache_v1';
+        const READING_MODE_KEY = 'quran_slides_book_reading_mode_v1';
+        const PAGE_WEEKS_SAVED_KEY = 'quran_slides_book_page_weeks_saved_v1';
+        const PAGE_CURRENT_WEEK_KEY = 'quran_slides_book_page_current_week_v1';
+        const PAGE_WEEK_COUNT = 302;
+        const PAGE_LAYOUT_URL = 'https://raw.githubusercontent.com/zonetecde/mushaf-layout/refs/heads/v2/mushaf/QPC2/page-';
 
         // قائمة السور الـ 114 مع عدد آيات كل سورة (اسم السورة، عدد الآيات)
         const SURAHS_DATA = [
@@ -362,6 +452,11 @@
         let tafsirPointerStartY = 0;
         let tafsirInteractionsBound = false;
         let tafsirRequestId = 0;
+        let readingMode = 'ayahs';
+        let savedPageWeeks = new Set();
+        let currentPageWeek = 1;
+        let pageRenderRequestId = 0;
+        const weeklyPageCache = new Map();
         const TAFSIR_SOURCE_URL = 'https://quranenc.com/ar/browse/arabic_moyassar';
 
         // قائمة ألوان واضحة ومتباينة للآيات الكاملة في الوضع النهاري والليلي
@@ -576,6 +671,7 @@
             initTheme();
             buildSlidesIndex();
             loadUserProgress();
+            loadPageModeState();
             populateSurahSelect();
             updateStatsUI();
             setupKeyboardAndTouch();
@@ -583,9 +679,273 @@
 
             document.getElementById('error-screen').classList.add('hidden');
             document.getElementById('loading-screen').classList.add('hidden');
-            document.getElementById('slides-view').classList.remove('hidden');
+            updateReadingModeSettingsUI();
+            applyReadingModeVisibility();
+            if (readingMode === 'pages') {
+                renderPageWeek();
+            } else {
+                renderCurrentSlide();
+            }
+            window.addEventListener('resize', fitMushafPageLines);
+        }
 
-            renderCurrentSlide();
+        function loadPageModeState() {
+            try {
+                readingMode = localStorage.getItem(READING_MODE_KEY) === 'pages' ? 'pages' : 'ayahs';
+                const saved = JSON.parse(localStorage.getItem(PAGE_WEEKS_SAVED_KEY) || '[]');
+                savedPageWeeks = new Set(Array.isArray(saved) ? saved.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= PAGE_WEEK_COUNT) : []);
+                const storedWeek = Number(localStorage.getItem(PAGE_CURRENT_WEEK_KEY));
+                currentPageWeek = Number.isInteger(storedWeek) && storedWeek >= 1 && storedWeek <= PAGE_WEEK_COUNT ? storedWeek : 1;
+            } catch (e) {
+                readingMode = 'ayahs';
+                savedPageWeeks = new Set();
+                currentPageWeek = 1;
+            }
+        }
+
+        function savePageModeState() {
+            try {
+                localStorage.setItem(READING_MODE_KEY, readingMode);
+                localStorage.setItem(PAGE_WEEKS_SAVED_KEY, JSON.stringify([...savedPageWeeks].sort((a, b) => a - b)));
+                localStorage.setItem(PAGE_CURRENT_WEEK_KEY, String(currentPageWeek));
+            } catch (e) {}
+        }
+
+        function updateReadingModeSettingsUI() {
+            const selected = 'border-emerald-600 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200';
+            const idle = 'border-stone-200 bg-white text-stone-700 hover:border-emerald-400 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200';
+            [['ayahs', 'reading-mode-ayahs'], ['pages', 'reading-mode-pages']].forEach(([mode, id]) => {
+                const button = document.getElementById(id);
+                if (!button) return;
+                button.setAttribute('aria-pressed', String(readingMode === mode));
+                button.className = `w-full text-right rounded-2xl border-2 p-3 transition-all ${readingMode === mode ? selected : idle}`;
+            });
+        }
+
+        function applyReadingModeVisibility() {
+            const isPages = readingMode === 'pages';
+            document.getElementById('slides-view').classList.toggle('hidden', isPages);
+            document.getElementById('pages-view').classList.toggle('hidden', !isPages);
+            document.querySelectorAll('[data-ayah-panel]').forEach(panel => panel.classList.toggle('hidden', isPages));
+            document.getElementById('page-mode-panel').classList.toggle('hidden', !isPages);
+            updateReadingModeSettingsUI();
+        }
+
+        function setReadingMode(mode) {
+            if (mode !== 'ayahs' && mode !== 'pages') return;
+            readingMode = mode;
+            savePageModeState();
+            applyReadingModeVisibility();
+            updateStatsUI();
+            if (mode === 'pages') renderPageWeek();
+            else renderCurrentSlide();
+        }
+
+        function getCurrentPagePair() {
+            const first = (currentPageWeek - 1) * 2 + 1;
+            return [first, first + 1];
+        }
+
+        function updatePageWeekUI() {
+            const [first, second] = getCurrentPagePair();
+            document.getElementById('page-week-title').textContent = `الأسبوع ${toArabicDigits(currentPageWeek)} • ص ${toArabicDigits(first)}–${toArabicDigits(second)}`;
+            document.getElementById('page-week-subtitle').textContent = 'صفحتان للحفظ • تخطيط مصحف المدينة المنورة';
+            const input = document.getElementById('page-week-input');
+            if (input) input.value = currentPageWeek;
+            document.getElementById('page-prev-week-btn').disabled = currentPageWeek <= 1;
+            document.getElementById('page-next-week-btn').disabled = currentPageWeek >= PAGE_WEEK_COUNT;
+            const saveButton = document.getElementById('page-week-save-btn');
+            if (savedPageWeeks.has(currentPageWeek)) {
+                saveButton.textContent = 'الأسبوع محفوظ ✓';
+                saveButton.className = 'flex-1 max-w-xs py-3 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white border-2 border-emerald-500 font-extrabold text-sm sm:text-base shadow-md transition-all';
+            } else {
+                saveButton.textContent = 'حفظ الأسبوع';
+                saveButton.className = 'flex-1 max-w-xs py-3 px-5 rounded-2xl bg-white dark:bg-stone-900 border-2 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 font-extrabold text-sm sm:text-base shadow-sm transition-all';
+            }
+        }
+
+        function updatePageModeStatsUI() {
+            const count = savedPageWeeks.size;
+            const percent = count / PAGE_WEEK_COUNT * 100;
+            document.getElementById('page-saved-count').textContent = `${toArabicDigits(count)} / ${toArabicDigits(PAGE_WEEK_COUNT)}`;
+            document.getElementById('page-progress-bar').style.width = `${percent}%`;
+            document.getElementById('floating-progress-badge').textContent = `${percent.toFixed(1)}%`;
+            updatePageWeekUI();
+        }
+
+        async function fetchPageLayout(pageNumber) {
+            if (weeklyPageCache.has(pageNumber)) return weeklyPageCache.get(pageNumber);
+            const suffix = String(pageNumber).padStart(3, '0');
+            const data = await fetchWithTimeout(`${PAGE_LAYOUT_URL}${suffix}.json`, 9000);
+            if (!data || Number(data.page) !== pageNumber || !Array.isArray(data.lines)) throw new Error('بيانات تخطيط الصفحة غير صالحة');
+            weeklyPageCache.set(pageNumber, data);
+            if (weeklyPageCache.size > 8) weeklyPageCache.delete(weeklyPageCache.keys().next().value);
+            return data;
+        }
+
+        function createMushafPageElement(pageNumber, data) {
+            const page = document.createElement('section');
+            page.className = 'weekly-mushaf-page';
+            const label = document.createElement('div');
+            label.className = 'mushaf-page-label';
+            label.textContent = `صفحة ${toArabicDigits(pageNumber)}`;
+            page.appendChild(label);
+
+            const lines = document.createElement('div');
+            lines.className = 'mushaf-page-lines';
+            const pageLines = data.lines.slice(0, 15);
+            for (let index = 0; index < 15; index++) {
+                const sourceLine = pageLines[index];
+                const row = document.createElement('div');
+                row.className = 'mushaf-page-line';
+                row.setAttribute('aria-label', `السطر ${toArabicDigits(index + 1)}`);
+                if (!sourceLine) {
+                    row.setAttribute('aria-hidden', 'true');
+                    lines.appendChild(row);
+                    continue;
+                }
+                if (sourceLine.type === 'surah-header') {
+                    row.classList.add('mushaf-page-line--header');
+                    row.textContent = sourceLine.text || '';
+                } else if (sourceLine.type === 'basmala') {
+                    row.classList.add('mushaf-page-line--basmala');
+                    row.textContent = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
+                } else {
+                    row.classList.add('mushaf-page-line--text');
+                    if (Array.isArray(sourceLine.words) && sourceLine.words.length) {
+                        sourceLine.words.forEach(wordData => {
+                            const word = document.createElement('span');
+                            const location = String(wordData.location || '').split(':');
+                            const surah = Number(location[0]);
+                            const aya = Number(location[1]);
+                            if (Number.isInteger(surah) && Number.isInteger(aya) && surah >= 1 && surah <= 114 && aya >= 1) {
+                                word.className = 'mushaf-word tafsir-ayah';
+                                word.tabIndex = 0;
+                                word.setAttribute('role', 'button');
+                                word.setAttribute('aria-label', `تفسير السورة ${surah} الآية ${aya}`);
+                                word.dataset.surah = String(surah).padStart(3, '0');
+                                word.dataset.aya = String(aya);
+                            } else {
+                                word.className = 'mushaf-word';
+                            }
+                            word.textContent = `${wordData.word || ''} `;
+                            row.appendChild(word);
+                        });
+                    } else {
+                        row.textContent = sourceLine.text || '';
+                    }
+                }
+                lines.appendChild(row);
+            }
+            page.appendChild(lines);
+            return page;
+        }
+
+        function fitMushafPageLines() {
+            document.querySelectorAll('.mushaf-page-line--text').forEach(line => {
+                const available = line.clientWidth;
+                if (!available) return;
+                let size = Math.min(23, Math.max(12, window.innerWidth * 0.047));
+                line.style.fontSize = `${size}px`;
+                while (line.scrollWidth > available + 1 && size > 11) {
+                    size = Math.max(11, size - 0.5);
+                    line.style.fontSize = `${size}px`;
+                }
+            });
+        }
+
+        async function renderPageWeek() {
+            const requestId = ++pageRenderRequestId;
+            savePageModeState();
+            updatePageWeekUI();
+            const container = document.getElementById('weekly-pages-container');
+            container.innerHTML = '<div class="py-16 text-center text-sm font-bold text-stone-500">جارٍ تحميل صفحتي الأسبوع...</div>';
+            const [first, second] = getCurrentPagePair();
+            try {
+                const [firstData, secondData] = await Promise.all([fetchPageLayout(first), fetchPageLayout(second)]);
+                if (requestId !== pageRenderRequestId || readingMode !== 'pages') return;
+                container.replaceChildren(
+                    createMushafPageElement(first, firstData),
+                    Object.assign(document.createElement('div'), { className: 'weekly-page-gap', 'aria-hidden': 'true' }),
+                    createMushafPageElement(second, secondData)
+                );
+                container.scrollTop = 0;
+                updatePageModeStatsUI();
+                bindTafsirInteractions();
+                requestAnimationFrame(fitMushafPageLines);
+                if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitMushafPageLines);
+            } catch (error) {
+                if (requestId !== pageRenderRequestId) return;
+                container.innerHTML = `<div class="py-16 text-center space-y-3"><p class="text-sm font-bold text-red-700 dark:text-red-300">تعذر تحميل تخطيط الصفحتين. تحقق من الاتصال ثم أعد المحاولة.</p><button type="button" onclick="renderPageWeek()" class="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold">إعادة المحاولة</button></div>`;
+            }
+        }
+
+        function changePageWeek(delta) {
+            const next = Math.min(PAGE_WEEK_COUNT, Math.max(1, currentPageWeek + delta));
+            if (next === currentPageWeek) return;
+            currentPageWeek = next;
+            savePageModeState();
+            updatePageWeekUI();
+            renderPageWeek();
+        }
+
+        function jumpToPageWeek(value) {
+            const week = Number.parseInt(value, 10);
+            if (!Number.isInteger(week) || week < 1 || week > PAGE_WEEK_COUNT) {
+                const input = document.getElementById('page-week-input');
+                if (input) input.value = currentPageWeek;
+                return;
+            }
+            currentPageWeek = week;
+            savePageModeState();
+            updatePageWeekUI();
+            closeControlPanel();
+            renderPageWeek();
+        }
+
+        function toggleCurrentPageWeekSaved() {
+            if (savedPageWeeks.has(currentPageWeek)) savedPageWeeks.delete(currentPageWeek);
+            else savedPageWeeks.add(currentPageWeek);
+            savePageModeState();
+            updatePageModeStatsUI();
+            renderWeeklySavedList();
+        }
+
+        function jumpToFirstUnsavedPageWeek() {
+            for (let offset = 0; offset < PAGE_WEEK_COUNT; offset++) {
+                const week = ((currentPageWeek - 1 + offset) % PAGE_WEEK_COUNT) + 1;
+                if (!savedPageWeeks.has(week)) {
+                    currentPageWeek = week;
+                    savePageModeState();
+                    updatePageWeekUI();
+                    closeControlPanel();
+                    renderPageWeek();
+                    return;
+                }
+            }
+        }
+
+        function renderWeeklySavedList() {
+            const container = document.getElementById('page-saved-list');
+            if (!container) return;
+            const weeks = [...savedPageWeeks].sort((a, b) => a - b);
+            if (!weeks.length) {
+                container.innerHTML = '<div class="bg-stone-50 dark:bg-stone-800/40 rounded-2xl border border-stone-200/70 dark:border-stone-800 p-5 text-center"><p class="text-xs font-bold text-stone-600 dark:text-stone-300">لا توجد أسابيع محفوظة بعد</p><p class="mt-1 text-[11px] text-stone-400">احفظ الأسبوع من زر الحفظ أسفل الصفحتين.</p></div>';
+                return;
+            }
+            container.innerHTML = weeks.map(week => {
+                const first = (week - 1) * 2 + 1;
+                const second = first + 1;
+                return `<div class="flex items-center justify-between gap-2 bg-stone-50 dark:bg-stone-800/50 rounded-xl border border-stone-200/80 dark:border-stone-800 p-3"><span class="text-xs font-bold text-stone-800 dark:text-stone-200">الأسبوع ${toArabicDigits(week)} • ص ${toArabicDigits(first)}–${toArabicDigits(second)}</span><button type="button" onclick="openSavedPageWeek(${week})" class="px-3 py-1.5 rounded-lg bg-white dark:bg-stone-900 text-emerald-800 dark:text-emerald-300 text-[11px] font-bold border border-stone-200 dark:border-stone-700">فتح</button></div>`;
+            }).join('');
+        }
+
+        function openSavedPageWeek(week) {
+            currentPageWeek = week;
+            savePageModeState();
+            updatePageWeekUI();
+            closeControlPanel();
+            renderPageWeek();
         }
 
         window.addEventListener('DOMContentLoaded', initApp);
@@ -770,49 +1130,53 @@
         }
 
         function bindTafsirInteractions() {
-            const container = document.getElementById('ayahs-container');
+            if (tafsirInteractionsBound) return;
+            tafsirInteractionsBound = true;
+            const containers = [document.getElementById('ayahs-container'), document.getElementById('weekly-pages-container')].filter(Boolean);
             const modal = document.getElementById('tafsir-modal');
             document.getElementById('tafsir-close-btn').addEventListener('click', closeTafsirModal);
             modal.addEventListener('click', (event) => { if (event.target === modal) closeTafsirModal(); });
-            container.addEventListener('pointerdown', (event) => {
-                const target = getAyahTarget(event);
-                if (!target || event.pointerType === 'mouse' && event.button !== 0) return;
-                tafsirPressMoved = false;
-                tafsirSuppressClick = false;
-                tafsirPointerStartX = event.clientX;
-                tafsirPointerStartY = event.clientY;
-                target.classList.add('is-pressing');
-                tafsirPressTimer = setTimeout(() => {
-                    if (!tafsirPressMoved) {
-                        tafsirSuppressClick = true;
-                        openTafsirForAyah(target.dataset.surah, target.dataset.aya, target);
+            containers.forEach(container => {
+                container.addEventListener('pointerdown', (event) => {
+                    const target = getAyahTarget(event);
+                    if (!target || event.pointerType === 'mouse' && event.button !== 0) return;
+                    tafsirPressMoved = false;
+                    tafsirSuppressClick = false;
+                    tafsirPointerStartX = event.clientX;
+                    tafsirPointerStartY = event.clientY;
+                    target.classList.add('is-pressing');
+                    tafsirPressTimer = setTimeout(() => {
+                        if (!tafsirPressMoved) {
+                            tafsirSuppressClick = true;
+                            openTafsirForAyah(target.dataset.surah, target.dataset.aya, target);
+                        }
+                    }, 250);
+                });
+                container.addEventListener('pointermove', (event) => {
+                    if (event.pointerType === 'touch' && (Math.abs(event.clientX - tafsirPointerStartX) > 10 || Math.abs(event.clientY - tafsirPointerStartY) > 10)) {
+                        tafsirPressMoved = true; clearTimeout(tafsirPressTimer);
+                        const target = getAyahTarget(event); if (target) target.classList.remove('is-pressing');
                     }
-                }, 250);
-            });
-            container.addEventListener('pointermove', (event) => {
-                if (event.pointerType === 'touch' && (Math.abs(event.clientX - tafsirPointerStartX) > 10 || Math.abs(event.clientY - tafsirPointerStartY) > 10)) {
-                    tafsirPressMoved = true; clearTimeout(tafsirPressTimer);
-                    const target = getAyahTarget(event); if (target) target.classList.remove('is-pressing');
-                }
-            });
-            const clearPress = (event) => {
-                const target = getAyahTarget(event);
-                clearTimeout(tafsirPressTimer);
-                if (target) target.classList.remove('is-pressing');
-            };
-            container.addEventListener('pointerup', clearPress);
-            container.addEventListener('pointercancel', clearPress);
-            container.addEventListener('click', (event) => {
-                const target = getAyahTarget(event);
-                if (!target) return;
-                if (tafsirSuppressClick) { tafsirSuppressClick = false; event.preventDefault(); return; }
-                openTafsirForAyah(target.dataset.surah, target.dataset.aya, target);
-            });
-            container.addEventListener('keydown', (event) => {
-                const target = getAyahTarget(event);
-                if (target && (event.key === 'Enter' || event.key === ' ')) {
-                    event.preventDefault(); openTafsirForAyah(target.dataset.surah, target.dataset.aya, target);
-                }
+                });
+                const clearPress = (event) => {
+                    const target = getAyahTarget(event);
+                    clearTimeout(tafsirPressTimer);
+                    if (target) target.classList.remove('is-pressing');
+                };
+                container.addEventListener('pointerup', clearPress);
+                container.addEventListener('pointercancel', clearPress);
+                container.addEventListener('click', (event) => {
+                    const target = getAyahTarget(event);
+                    if (!target) return;
+                    if (tafsirSuppressClick) { tafsirSuppressClick = false; event.preventDefault(); return; }
+                    openTafsirForAyah(target.dataset.surah, target.dataset.aya, target);
+                });
+                container.addEventListener('keydown', (event) => {
+                    const target = getAyahTarget(event);
+                    if (target && (event.key === 'Enter' || event.key === ' ')) {
+                        event.preventDefault(); openTafsirForAyah(target.dataset.surah, target.dataset.aya, target);
+                    }
+                });
             });
         }
 
@@ -936,6 +1300,10 @@
         }
 
         function updateStatsUI() {
+            if (readingMode === 'pages') {
+                updatePageModeStatsUI();
+                return;
+            }
             const stats = calculateSavedStats();
             const totalDays = slides.length || 2079;
             const completedDays = stats.slidesCount;
@@ -968,7 +1336,8 @@
 
         function openControlPanel() {
             updateStatsUI();
-            renderSavedList();
+            if (readingMode === 'pages') renderWeeklySavedList();
+            else renderSavedList();
             const modal = document.getElementById('control-panel-modal');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
