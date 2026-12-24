@@ -11,17 +11,39 @@
     <!-- تحميل مكتبة Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        /* نافذة التفسير فقط؛ لا تغيّر خلفية أو إطار صفحة القراءة */
+        /* قائمة الإجراءات (التفسير / الاستماع) وتمييز الآية أثناء التلاوة */
         .tafsir-ayah {
             cursor: pointer;
             border-radius: .45rem;
             -webkit-tap-highlight-color: transparent;
-            transition: background-color .15s ease, box-shadow .15s ease;
+            -webkit-touch-callout: none;
+            user-select: none;
+            -webkit-user-select: none;
+            transition: background-color .18s ease, box-shadow .18s ease;
         }
         .tafsir-ayah:focus-visible, .tafsir-ayah.is-pressing {
-            outline: 2px solid rgba(217,119,6,.7);
+            outline: 2px solid rgba(217,119,6,.75);
             outline-offset: 3px;
-            background-color: rgba(245,158,11,.12);
+            background-color: rgba(245,158,11,.16);
+        }
+        .tafsir-ayah.is-playing-ayah {
+            background-color: rgba(5, 150, 105, 0.14);
+            box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.16);
+        }
+        .dark .tafsir-ayah.is-playing-ayah {
+            background-color: rgba(52, 211, 153, 0.18);
+            box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.2);
+        }
+        #ayah-action-menu {
+            transform-origin: top center;
+            transition: opacity .16s ease, transform .16s ease;
+        }
+        #ayah-action-menu.menu-enter {
+            opacity: 0;
+            transform: scale(0.92) translateY(4px);
+        }
+        #audio-progress-track {
+            touch-action: none;
         }
         #tafsir-modal { overscroll-behavior: contain; }
         .weekly-pages-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
@@ -123,17 +145,24 @@
                     </div>
                 </div>
 
-                <!-- أزرار إحصائيات السورة الحالية بالأرقام فقط (الآيات المحفوظة • الشرائح المحفوظة • النسبة) -->
-                <div class="flex items-center justify-end gap-1.5">
-                    <button type="button" onclick="openControlPanel()" title="الآيات المحفوظة من السورة / إجمالي آيات السورة" class="px-2 py-0.5 rounded-lg bg-white/90 dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800 text-emerald-800 dark:text-emerald-400 text-[11px] font-extrabold shadow-2xs hover:border-emerald-500 transition-colors cursor-pointer">
-                        <span id="surah-saved-ayahs-stat">0 / 7</span>
+                <!-- أزرار إحصائيات السورة الحالية بالأرقام فقط + زر الاستماع للشريحة بصوت الشيخ فارس عباد -->
+                <div class="flex items-center justify-between gap-1.5">
+                    <button id="slide-play-btn" type="button" onclick="togglePlayCurrentSlide()" title="استماع للشريحة بصوت الشيخ فارس عباد" class="px-2.5 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/80 text-emerald-800 dark:text-emerald-300 text-[11px] font-extrabold shadow-2xs hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors cursor-pointer flex items-center gap-1">
+                        <svg id="slide-play-icon" class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        <svg id="slide-pause-icon" class="w-3.5 h-3.5 shrink-0 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+                        <span id="slide-play-label">استماع</span>
                     </button>
-                    <button type="button" onclick="openControlPanel()" title="الشرائح المحفوظة من السورة / إجمالي شرائح السورة" class="px-2 py-0.5 rounded-lg bg-white/90 dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800 text-stone-700 dark:text-stone-300 text-[11px] font-bold shadow-2xs hover:border-emerald-500 transition-colors cursor-pointer">
-                        <span id="surah-saved-slides-stat">0 / 3</span>
-                    </button>
-                    <button type="button" onclick="openControlPanel()" title="نسبة الشرائح المحفوظة من السورة" class="px-2 py-0.5 rounded-lg bg-amber-100/80 dark:bg-amber-950/70 border border-amber-200/70 dark:border-amber-900/50 text-amber-800 dark:text-amber-300 text-[11px] font-extrabold shadow-2xs hover:border-amber-500 transition-colors cursor-pointer">
-                        <span id="surah-slides-percent-stat">0%</span>
-                    </button>
+                    <div class="flex items-center justify-end gap-1.5">
+                        <button type="button" onclick="openControlPanel()" title="الآيات المحفوظة من السورة / إجمالي آيات السورة" class="px-2 py-0.5 rounded-lg bg-white/90 dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800 text-emerald-800 dark:text-emerald-400 text-[11px] font-extrabold shadow-2xs hover:border-emerald-500 transition-colors cursor-pointer">
+                            <span id="surah-saved-ayahs-stat">0 / 7</span>
+                        </button>
+                        <button type="button" onclick="openControlPanel()" title="الشرائح المحفوظة من السورة / إجمالي شرائح السورة" class="px-2 py-0.5 rounded-lg bg-white/90 dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800 text-stone-700 dark:text-stone-300 text-[11px] font-bold shadow-2xs hover:border-emerald-500 transition-colors cursor-pointer">
+                            <span id="surah-saved-slides-stat">0 / 3</span>
+                        </button>
+                        <button type="button" onclick="openControlPanel()" title="نسبة الشرائح المحفوظة من السورة" class="px-2 py-0.5 rounded-lg bg-amber-100/80 dark:bg-amber-950/70 border border-amber-200/70 dark:border-amber-900/50 text-amber-800 dark:text-amber-300 text-[11px] font-extrabold shadow-2xs hover:border-amber-500 transition-colors cursor-pointer">
+                            <span id="surah-slides-percent-stat">0%</span>
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -192,6 +221,44 @@
                 </button>
             </footer>
         </section>
+
+        <!-- شريط مشغل التلاوة المدمج (بصوت الشيخ فارس عباد) -->
+        <div id="audio-player-bar" class="hidden shrink-0 px-3 sm:px-5 pb-2.5 pt-1" role="region" aria-label="مشغل تلاوة الشيخ فارس عباد">
+            <div class="max-w-xl mx-auto rounded-2xl bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border border-emerald-200/80 dark:border-emerald-900/70 shadow-lg px-3 py-2 flex flex-col gap-1.5">
+                <div class="flex items-center gap-2">
+                    <button id="audio-toggle-btn" type="button" onclick="toggleAudioPlayPause()" aria-label="تشغيل أو إيقاف التلاوة" title="تشغيل / إيقاف" class="w-9 h-9 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white flex items-center justify-center shrink-0 shadow-sm transition-all cursor-pointer active:scale-95">
+                        <svg id="audio-spinner-icon" class="w-4 h-4 animate-spin hidden" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle><path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path></svg>
+                        <svg id="audio-play-icon" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        <svg id="audio-pause-icon" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+                    </button>
+                    <div class="min-w-0 flex-1">
+                        <div id="audio-ayah-title" class="text-xs font-extrabold text-stone-900 dark:text-stone-100 truncate">سورة الفاتحة • الآية ١</div>
+                        <div id="audio-status-text" class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 truncate">بصوت الشيخ فارس عباد</div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button id="audio-prev-btn" type="button" onclick="playAdjacentAyah(-1)" aria-label="الآية السابقة" title="الآية السابقة" class="p-1.5 rounded-lg text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                        </button>
+                        <button id="audio-next-btn" type="button" onclick="playAdjacentAyah(1)" aria-label="الآية التالية" title="الآية التالية" class="p-1.5 rounded-lg text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                        </button>
+                        <button id="audio-repeat-btn" type="button" onclick="toggleAudioRepeat()" aria-pressed="false" aria-label="تكرار الآية" title="تكرار الآية" class="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M5.64 18.36A9 9 0 0019.07 13M18.36 5.64A9 9 0 004.93 11"/></svg>
+                        </button>
+                        <button id="audio-close-btn" type="button" onclick="stopAndCloseAudio()" aria-label="إغلاق المشغل" title="إغلاق" class="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50 transition-colors cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="audio-current-time" class="text-[10px] font-bold text-stone-500 dark:text-stone-400 tabular-nums w-8 text-center">0:00</span>
+                    <div id="audio-progress-track" class="flex-1 h-1.5 rounded-full bg-stone-200 dark:bg-stone-700 overflow-hidden cursor-pointer relative" role="slider" aria-label="موضع التلاوة" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+                        <div id="audio-progress-fill" class="h-full bg-emerald-600 dark:bg-emerald-400 rounded-full transition-[width] duration-100" style="width:0%"></div>
+                    </div>
+                    <span id="audio-duration" class="text-[10px] font-bold text-stone-500 dark:text-stone-400 tabular-nums w-8 text-center">0:00</span>
+                </div>
+            </div>
+        </div>
 
     </main>
 
@@ -354,9 +421,15 @@
                     <h2 id="tafsir-modal-title" class="text-base font-extrabold text-stone-900 dark:text-white">تفسير الآية</h2>
                     <p id="tafsir-modal-reference" class="mt-1 text-xs font-bold text-amber-700 dark:text-amber-400"></p>
                 </div>
-                <button id="tafsir-close-btn" type="button" class="shrink-0 p-2 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-red-100 hover:text-red-600 transition-all" aria-label="إغلاق نافذة التفسير" title="إغلاق">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
-                </button>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button id="tafsir-listen-btn" type="button" onclick="listenToCurrentTafsirAyah()" class="px-2.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-all text-xs font-extrabold flex items-center gap-1 cursor-pointer" title="الاستماع للآية بصوت الشيخ فارس عباد">
+                        <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        <span>الاستماع</span>
+                    </button>
+                    <button id="tafsir-close-btn" type="button" class="shrink-0 p-2 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-red-100 hover:text-red-600 transition-all cursor-pointer" aria-label="إغلاق نافذة التفسير" title="إغلاق">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
             </div>
             <div class="max-h-[calc(88dvh-76px)] overflow-y-auto px-5 py-5">
                 <p id="tafsir-translation" dir="rtl" class="text-[1.08rem] leading-[2.05] text-stone-800 dark:text-stone-100 whitespace-pre-wrap"></p>
@@ -366,6 +439,22 @@
                     <a id="tafsir-source-link" class="break-all text-emerald-700 dark:text-emerald-400 underline" href="https://quranenc.com/ar/browse/arabic_moyassar" target="_blank" rel="noopener noreferrer">https://quranenc.com/ar/browse/arabic_moyassar</a>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- خلفية وقائمة النقر المطوّل على الآية (خياران: التفسير، الاستماع) -->
+    <div id="ayah-action-backdrop" class="fixed inset-0 z-[65] hidden bg-black/15 dark:bg-black/35 backdrop-blur-[1px]"></div>
+    <div id="ayah-action-menu" class="fixed z-[66] hidden min-w-[196px] rounded-2xl bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border border-stone-200 dark:border-stone-700 shadow-2xl p-2" role="menu" aria-label="خيارات الآية">
+        <div id="ayah-action-reference" class="px-3 pt-1 pb-2 mb-1.5 border-b border-stone-100 dark:border-stone-800 text-[11px] font-extrabold text-amber-700 dark:text-amber-400 text-center"></div>
+        <div class="flex flex-col gap-1.5">
+            <button id="ayah-action-tafsir-btn" type="button" role="menuitem" class="w-full px-3.5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-900/60 text-amber-900 dark:text-amber-200 font-extrabold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                <span>التفسير</span>
+            </button>
+            <button id="ayah-action-listen-btn" type="button" role="menuitem" class="w-full px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 text-emerald-900 dark:text-emerald-200 font-extrabold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer">
+                <svg id="ayah-action-listen-icon" class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                <span id="ayah-action-listen-label">الاستماع</span>
+            </button>
         </div>
     </div>
 
@@ -452,12 +541,37 @@
         let tafsirPointerStartY = 0;
         let tafsirInteractionsBound = false;
         let tafsirRequestId = 0;
+        let currentTafsirAyah = null;
+        let ayahActionContext = null;
+        let ayahActionHintShown = false;
+        let ayahMenuJustOpened = false;
+        let suppressNextSwipe = false;
         let readingMode = 'ayahs';
         let savedPageWeeks = new Set();
         let currentPageWeek = 1;
         let pageRenderRequestId = 0;
         const weeklyPageCache = new Map();
         const TAFSIR_SOURCE_URL = 'https://quranenc.com/ar/browse/arabic_moyassar';
+        const FARES_ABBAD_AUDIO_PRIMARY = 'https://everyayah.com/data/Fares_Abbad_64kbps/';
+        const FARES_ABBAD_AUDIO_FALLBACK = 'https://www.everyayah.com/data/Fares_Abbad_64kbps/';
+        const AYAH_LONG_PRESS_MS = 450;
+        const LONG_PRESS_HINT_KEY = 'quran_slides_book_long_press_hint_v1';
+        const ayahAudio = new Audio();
+        ayahAudio.preload = 'auto';
+        const audioPreloadEl = new Audio();
+        audioPreloadEl.preload = 'auto';
+        let audioEventsBound = false;
+        let isSeekingAudio = false;
+        const audioState = {
+            surah: null,
+            aya: null,
+            mode: 'ayah', // 'ayah' | 'slide'
+            repeatAyah: false,
+            isLoading: false,
+            isPlaying: false,
+            hasError: false,
+            triedFallback: false
+        };
 
         // قائمة ألوان واضحة ومتباينة للآيات الكاملة في الوضع النهاري والليلي
         const AYAH_RANDOM_COLORS = [
@@ -733,6 +847,8 @@
 
         function setReadingMode(mode) {
             if (mode !== 'ayahs' && mode !== 'pages') return;
+            closeAyahActionMenu();
+            stopAndCloseAudio();
             readingMode = mode;
             savePageModeState();
             applyReadingModeVisibility();
@@ -822,7 +938,7 @@
                                 word.className = 'mushaf-word tafsir-ayah';
                                 word.tabIndex = 0;
                                 word.setAttribute('role', 'button');
-                                word.setAttribute('aria-label', `تفسير السورة ${surah} الآية ${aya}`);
+                                word.setAttribute('aria-label', `السورة ${surah} الآية ${aya} — اضغط مطولاً للتفسير أو الاستماع`);
                                 word.dataset.surah = String(surah).padStart(3, '0');
                                 word.dataset.aya = String(aya);
                             } else {
@@ -872,6 +988,7 @@
                 container.scrollTop = 0;
                 updatePageModeStatsUI();
                 bindTafsirInteractions();
+                updatePlayingAyahHighlight(false);
                 requestAnimationFrame(fitMushafPageLines);
                 if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitMushafPageLines);
             } catch (error) {
@@ -883,6 +1000,8 @@
         function changePageWeek(delta) {
             const next = Math.min(PAGE_WEEK_COUNT, Math.max(1, currentPageWeek + delta));
             if (next === currentPageWeek) return;
+            closeAyahActionMenu();
+            stopAndCloseAudio();
             currentPageWeek = next;
             savePageModeState();
             updatePageWeekUI();
@@ -896,6 +1015,8 @@
                 if (input) input.value = currentPageWeek;
                 return;
             }
+            closeAyahActionMenu();
+            stopAndCloseAudio();
             currentPageWeek = week;
             savePageModeState();
             updatePageWeekUI();
@@ -915,6 +1036,8 @@
             for (let offset = 0; offset < PAGE_WEEK_COUNT; offset++) {
                 const week = ((currentPageWeek - 1 + offset) % PAGE_WEEK_COUNT) + 1;
                 if (!savedPageWeeks.has(week)) {
+                    closeAyahActionMenu();
+                    stopAndCloseAudio();
                     currentPageWeek = week;
                     savePageModeState();
                     updatePageWeekUI();
@@ -941,6 +1064,8 @@
         }
 
         function openSavedPageWeek(week) {
+            closeAyahActionMenu();
+            stopAndCloseAudio();
             currentPageWeek = week;
             savePageModeState();
             updatePageWeekUI();
@@ -1028,7 +1153,7 @@
                     ayahSpan.className = `${ayahColorClass} tafsir-ayah`;
                     ayahSpan.tabIndex = 0;
                     ayahSpan.setAttribute('role', 'button');
-                    ayahSpan.setAttribute('aria-label', `تفسير ${ayah.surahName} الآية ${ayah.numberInSurah}`);
+                    ayahSpan.setAttribute('aria-label', `${ayah.surahName} الآية ${ayah.numberInSurah} — اضغط مطولاً للتفسير أو الاستماع`);
                     ayahSpan.dataset.surah = String(ayah.surahNumber).padStart(3, '0');
                     ayahSpan.dataset.aya = String(ayah.numberInSurah);
                     ayahSpan.textContent = `${rawAyahText} `;
@@ -1041,6 +1166,8 @@
                 });
 
                 if (currentParagraph) container.appendChild(currentParagraph);
+                updatePlayingAyahHighlight(false);
+                updateAudioPlayerUI();
 
                 // التحميل الاستباقي للشريحة التالية في الخلفية ليكون التنقل فورياً
                 const nextSlideObj = slides[currentSlideIndex + 1];
@@ -1084,8 +1211,514 @@
             saveUserProgress();
         }
 
+        function pad3(n) {
+            return String(Number(n)).padStart(3, '0');
+        }
+
+        function getAyahReferenceText(surah, aya) {
+            const surahName = SURAHS_DATA[Number(surah) - 1]?.[0] || '';
+            return `سورة ${surahName} • الآية ${toArabicDigits(aya)}`;
+        }
+
+        function getFaresAbbadUrl(surah, aya, useFallback = false) {
+            const base = useFallback ? FARES_ABBAD_AUDIO_FALLBACK : FARES_ABBAD_AUDIO_PRIMARY;
+            return `${base}${pad3(surah)}${pad3(aya)}.mp3`;
+        }
+
+        function formatAudioTime(seconds) {
+            if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+            const total = Math.floor(seconds);
+            const mins = Math.floor(total / 60);
+            const secs = total % 60;
+            return `${mins}:${String(secs).padStart(2, '0')}`;
+        }
+
+        function bindAudioPlayerEvents() {
+            if (audioEventsBound) return;
+            audioEventsBound = true;
+
+            ayahAudio.addEventListener('loadstart', () => {
+                if (audioState.surah == null) return;
+                audioState.isLoading = true;
+                audioState.hasError = false;
+                updateAudioPlayerUI();
+            });
+
+            ayahAudio.addEventListener('canplay', () => {
+                audioState.isLoading = false;
+                updateAudioPlayerUI();
+            });
+
+            ayahAudio.addEventListener('waiting', () => {
+                if (!ayahAudio.paused) {
+                    audioState.isLoading = true;
+                    updateAudioPlayerUI();
+                }
+            });
+
+            ayahAudio.addEventListener('playing', () => {
+                audioState.isLoading = false;
+                audioState.isPlaying = true;
+                audioState.hasError = false;
+                updateAudioPlayerUI();
+                updatePlayingAyahHighlight(false);
+            });
+
+            ayahAudio.addEventListener('pause', () => {
+                audioState.isPlaying = false;
+                audioState.isLoading = false;
+                updateAudioPlayerUI();
+            });
+
+            ayahAudio.addEventListener('loadedmetadata', () => {
+                const durEl = document.getElementById('audio-duration');
+                if (durEl) durEl.textContent = formatAudioTime(ayahAudio.duration);
+            });
+
+            ayahAudio.addEventListener('timeupdate', () => {
+                if (isSeekingAudio) return;
+                const cur = ayahAudio.currentTime || 0;
+                const dur = Number.isFinite(ayahAudio.duration) ? ayahAudio.duration : 0;
+                const pct = dur > 0 ? Math.min(100, (cur / dur) * 100) : 0;
+                const fill = document.getElementById('audio-progress-fill');
+                const track = document.getElementById('audio-progress-track');
+                const curEl = document.getElementById('audio-current-time');
+                const durEl = document.getElementById('audio-duration');
+                if (fill) fill.style.width = `${pct}%`;
+                if (track) track.setAttribute('aria-valuenow', String(Math.round(pct)));
+                if (curEl) curEl.textContent = formatAudioTime(cur);
+                if (durEl && dur > 0) durEl.textContent = formatAudioTime(dur);
+            });
+
+            ayahAudio.addEventListener('ended', () => {
+                audioState.isPlaying = false;
+                audioState.isLoading = false;
+                if (audioState.repeatAyah && audioState.surah != null) {
+                    ayahAudio.currentTime = 0;
+                    ayahAudio.play().catch(() => {});
+                    return;
+                }
+                if (audioState.mode === 'slide') {
+                    const nextAyah = getAdjacentSlideAyah(audioState.surah, audioState.aya, 1);
+                    if (nextAyah) {
+                        playAyahAudio(nextAyah.surahNumber, nextAyah.numberInSurah, 'slide');
+                        return;
+                    }
+                }
+                ayahAudio.currentTime = 0;
+                updateAudioPlayerUI();
+            });
+
+            ayahAudio.addEventListener('error', () => {
+                if (audioState.surah == null) return;
+                if (!audioState.triedFallback) {
+                    audioState.triedFallback = true;
+                    ayahAudio.src = getFaresAbbadUrl(audioState.surah, audioState.aya, true);
+                    ayahAudio.load();
+                    ayahAudio.play().catch(() => {
+                        audioState.isLoading = false;
+                        audioState.isPlaying = false;
+                        audioState.hasError = true;
+                        updateAudioPlayerUI();
+                    });
+                    return;
+                }
+                audioState.isLoading = false;
+                audioState.isPlaying = false;
+                audioState.hasError = true;
+                updateAudioPlayerUI();
+                showToast('تعذر تشغيل التلاوة، تحقق من الاتصال بالإنترنت', false);
+            });
+
+            const track = document.getElementById('audio-progress-track');
+            if (track) {
+                const seekFromEvent = (event) => {
+                    const dur = Number.isFinite(ayahAudio.duration) ? ayahAudio.duration : 0;
+                    if (dur <= 0) return;
+                    const rect = track.getBoundingClientRect();
+                    if (!rect.width) return;
+                    // شريط التقدم يتماشى مع اتجاه الصفحة RTL (يمين = 0%، يسار = 100%)
+                    const ratio = Math.min(1, Math.max(0, (rect.right - event.clientX) / rect.width));
+                    ayahAudio.currentTime = ratio * dur;
+                    const fill = document.getElementById('audio-progress-fill');
+                    if (fill) fill.style.width = `${ratio * 100}%`;
+                    const curEl = document.getElementById('audio-current-time');
+                    if (curEl) curEl.textContent = formatAudioTime(ayahAudio.currentTime);
+                };
+                track.addEventListener('pointerdown', (event) => {
+                    isSeekingAudio = true;
+                    track.setPointerCapture?.(event.pointerId);
+                    seekFromEvent(event);
+                });
+                track.addEventListener('pointermove', (event) => {
+                    if (isSeekingAudio) seekFromEvent(event);
+                });
+                const endSeek = () => { isSeekingAudio = false; };
+                track.addEventListener('pointerup', endSeek);
+                track.addEventListener('pointercancel', endSeek);
+                track.addEventListener('keydown', (event) => {
+                    const dur = Number.isFinite(ayahAudio.duration) ? ayahAudio.duration : 0;
+                    if (dur <= 0) return;
+                    if (event.key === 'ArrowLeft') {
+                        event.preventDefault();
+                        ayahAudio.currentTime = Math.min(dur, ayahAudio.currentTime + 3);
+                    } else if (event.key === 'ArrowRight') {
+                        event.preventDefault();
+                        ayahAudio.currentTime = Math.max(0, ayahAudio.currentTime - 3);
+                    }
+                });
+            }
+        }
+
+        function getAdjacentSlideAyah(surah, aya, delta) {
+            const slide = slides[currentSlideIndex];
+            if (!slide || !Array.isArray(slide.ayahs)) return null;
+            const idx = slide.ayahs.findIndex(a => a.surahNumber === Number(surah) && a.numberInSurah === Number(aya));
+            if (idx === -1) return null;
+            const next = slide.ayahs[idx + delta];
+            return next || null;
+        }
+
+        function getAdjacentQuranAyah(surah, aya, delta) {
+            let s = Number(surah);
+            let a = Number(aya) + delta;
+            if (!SURAHS_DATA[s - 1]) return null;
+            if (a < 1) {
+                s--;
+                if (s < 1) return null;
+                a = SURAHS_DATA[s - 1][1];
+            } else if (a > SURAHS_DATA[s - 1][1]) {
+                s++;
+                if (s > SURAHS_DATA.length) return null;
+                a = 1;
+            }
+            return { surahNumber: s, numberInSurah: a };
+        }
+
+        function preloadNextSlideAyah(surah, aya) {
+            const nextAyah = getAdjacentSlideAyah(surah, aya, 1);
+            if (!nextAyah) return;
+            const nextUrl = getFaresAbbadUrl(nextAyah.surahNumber, nextAyah.numberInSurah, false);
+            if (audioPreloadEl.src !== nextUrl) {
+                audioPreloadEl.src = nextUrl;
+                audioPreloadEl.load();
+            }
+        }
+
+        function updateMediaSession(surah, aya) {
+            if (!('mediaSession' in navigator)) return;
+            try {
+                navigator.mediaSession.metadata = new MediaMetadata({
+                    title: getAyahReferenceText(surah, aya),
+                    artist: 'الشيخ فارس عباد',
+                    album: 'آية — كتاب شرائح القرآن الكريم'
+                });
+                navigator.mediaSession.setActionHandler('play', () => {
+                    if (audioState.surah != null) ayahAudio.play().catch(() => {});
+                });
+                navigator.mediaSession.setActionHandler('pause', () => ayahAudio.pause());
+                navigator.mediaSession.setActionHandler('previoustrack', () => playAdjacentAyah(-1));
+                navigator.mediaSession.setActionHandler('nexttrack', () => playAdjacentAyah(1));
+            } catch (e) {}
+        }
+
+        function playAyahAudio(surah, aya, mode = 'ayah') {
+            bindAudioPlayerEvents();
+            const s = Number(surah);
+            const a = Number(aya);
+            if (!Number.isInteger(s) || !Number.isInteger(a) || s < 1 || s > 114 || a < 1) return;
+
+            const isSameAyah = audioState.surah === s && audioState.aya === a;
+            audioState.mode = mode;
+
+            if (isSameAyah && !audioState.hasError && ayahAudio.src) {
+                if (ayahAudio.paused) {
+                    ayahAudio.play().catch(() => {});
+                } else {
+                    ayahAudio.pause();
+                }
+                updateAudioPlayerUI();
+                updatePlayingAyahHighlight(false);
+                return;
+            }
+
+            audioState.surah = s;
+            audioState.aya = a;
+            audioState.isLoading = true;
+            audioState.isPlaying = false;
+            audioState.hasError = false;
+            audioState.triedFallback = false;
+
+            const fill = document.getElementById('audio-progress-fill');
+            const curEl = document.getElementById('audio-current-time');
+            const durEl = document.getElementById('audio-duration');
+            if (fill) fill.style.width = '0%';
+            if (curEl) curEl.textContent = '0:00';
+            if (durEl) durEl.textContent = '0:00';
+
+            ayahAudio.src = getFaresAbbadUrl(s, a, false);
+            ayahAudio.load();
+            updateAudioPlayerUI();
+            updatePlayingAyahHighlight(true);
+            updateMediaSession(s, a);
+
+            if (mode === 'slide') {
+                preloadNextSlideAyah(s, a);
+            }
+
+            ayahAudio.play().catch((err) => {
+                if (err && err.name === 'AbortError') return;
+                if (err && err.name === 'NotAllowedError') {
+                    audioState.isLoading = false;
+                    audioState.isPlaying = false;
+                    updateAudioPlayerUI();
+                    showToast('اضغط على زر التشغيل لبدء التلاوة', false);
+                }
+            });
+        }
+
+        function togglePlayCurrentSlide() {
+            const slide = slides[currentSlideIndex];
+            if (!slide || !slide.ayahs.length) return;
+            const inCurrentSlide = audioState.surah != null && slide.ayahs.some(a => a.surahNumber === audioState.surah && a.numberInSurah === audioState.aya);
+            if (inCurrentSlide && audioState.mode === 'slide' && ayahAudio.src) {
+                toggleAudioPlayPause();
+                return;
+            }
+            const first = slide.ayahs[0];
+            playAyahAudio(first.surahNumber, first.numberInSurah, 'slide');
+        }
+
+        function toggleAudioPlayPause() {
+            if (audioState.surah == null) return;
+            if (audioState.hasError) {
+                audioState.triedFallback = false;
+                playAyahAudio(audioState.surah, audioState.aya, audioState.mode);
+                return;
+            }
+            if (ayahAudio.paused) {
+                ayahAudio.play().catch(() => {});
+            } else {
+                ayahAudio.pause();
+            }
+            updateAudioPlayerUI();
+        }
+
+        function toggleAudioRepeat() {
+            audioState.repeatAyah = !audioState.repeatAyah;
+            updateAudioPlayerUI();
+            showToast(audioState.repeatAyah ? 'تم تفعيل تكرار الآية' : 'تم إيقاف تكرار الآية', true);
+        }
+
+        function playAdjacentAyah(delta) {
+            if (audioState.surah == null) return;
+            const target = readingMode === 'pages'
+                ? getAdjacentQuranAyah(audioState.surah, audioState.aya, delta)
+                : (getAdjacentSlideAyah(audioState.surah, audioState.aya, delta) || getAdjacentQuranAyah(audioState.surah, audioState.aya, delta));
+            if (!target) return;
+            const stillInSlide = readingMode !== 'pages' && slides[currentSlideIndex]?.ayahs.some(a => a.surahNumber === target.surahNumber && a.numberInSurah === target.numberInSurah);
+            playAyahAudio(target.surahNumber, target.numberInSurah, stillInSlide ? audioState.mode : 'ayah');
+        }
+
+        function stopAndCloseAudio() {
+            audioState.surah = null;
+            audioState.aya = null;
+            audioState.isLoading = false;
+            audioState.isPlaying = false;
+            audioState.hasError = false;
+            audioState.triedFallback = false;
+            try {
+                ayahAudio.pause();
+                ayahAudio.removeAttribute('src');
+                ayahAudio.load();
+            } catch (e) {}
+            updateAudioPlayerUI();
+            updatePlayingAyahHighlight(false);
+        }
+
+        function updatePlayingAyahHighlight(shouldScroll = false) {
+            document.querySelectorAll('.tafsir-ayah.is-playing-ayah').forEach(el => {
+                el.classList.remove('is-playing-ayah');
+            });
+            if (audioState.surah == null || audioState.aya == null) return;
+            const selector = `.tafsir-ayah[data-surah="${pad3(audioState.surah)}"][data-aya="${audioState.aya}"]`;
+            const matches = document.querySelectorAll(selector);
+            matches.forEach(el => el.classList.add('is-playing-ayah'));
+            if (shouldScroll && matches.length > 0) {
+                const first = matches[0];
+                const scroller = readingMode === 'pages'
+                    ? document.getElementById('weekly-pages-container')
+                    : document.getElementById('slide-card');
+                if (scroller) {
+                    const sRect = scroller.getBoundingClientRect();
+                    const eRect = first.getBoundingClientRect();
+                    if (eRect.top < sRect.top + 8 || eRect.bottom > sRect.bottom - 8) {
+                        first.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    }
+                }
+            }
+        }
+
+        function updateAudioPlayerUI() {
+            const bar = document.getElementById('audio-player-bar');
+            const titleEl = document.getElementById('audio-ayah-title');
+            const statusEl = document.getElementById('audio-status-text');
+            const playIcon = document.getElementById('audio-play-icon');
+            const pauseIcon = document.getElementById('audio-pause-icon');
+            const spinnerIcon = document.getElementById('audio-spinner-icon');
+            const repeatBtn = document.getElementById('audio-repeat-btn');
+
+            if (bar) {
+                if (audioState.surah == null) {
+                    bar.classList.add('hidden');
+                } else {
+                    bar.classList.remove('hidden');
+                }
+            }
+
+            if (audioState.surah != null && titleEl) {
+                titleEl.textContent = getAyahReferenceText(audioState.surah, audioState.aya);
+            }
+
+            if (statusEl) {
+                if (audioState.hasError) {
+                    statusEl.textContent = 'تعذر تحميل التلاوة • اضغط لإعادة المحاولة';
+                    statusEl.className = 'text-[10px] font-bold text-red-600 dark:text-red-400 truncate';
+                } else if (audioState.isLoading) {
+                    statusEl.textContent = 'جارٍ تحميل تلاوة الشيخ فارس عباد...';
+                    statusEl.className = 'text-[10px] font-bold text-amber-700 dark:text-amber-400 truncate';
+                } else if (audioState.isPlaying) {
+                    statusEl.textContent = 'يتلو الآن • الشيخ فارس عباد';
+                    statusEl.className = 'text-[10px] font-bold text-emerald-700 dark:text-emerald-400 truncate';
+                } else {
+                    statusEl.textContent = 'بصوت الشيخ فارس عباد';
+                    statusEl.className = 'text-[10px] font-bold text-stone-500 dark:text-stone-400 truncate';
+                }
+            }
+
+            if (playIcon && pauseIcon && spinnerIcon) {
+                spinnerIcon.classList.toggle('hidden', !audioState.isLoading);
+                pauseIcon.classList.toggle('hidden', audioState.isLoading || !audioState.isPlaying);
+                playIcon.classList.toggle('hidden', audioState.isLoading || audioState.isPlaying);
+            }
+
+            if (repeatBtn) {
+                repeatBtn.setAttribute('aria-pressed', String(audioState.repeatAyah));
+                repeatBtn.className = audioState.repeatAyah
+                    ? 'p-1.5 rounded-lg bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 transition-colors cursor-pointer'
+                    : 'p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer';
+            }
+
+            // تحديث زر الاستماع في أعلى الشريحة
+            const slidePlayIcon = document.getElementById('slide-play-icon');
+            const slidePauseIcon = document.getElementById('slide-pause-icon');
+            const slidePlayLabel = document.getElementById('slide-play-label');
+            const slide = slides[currentSlideIndex];
+            const isSlideActive = Boolean(
+                slide && audioState.mode === 'slide' && audioState.isPlaying &&
+                slide.ayahs.some(a => a.surahNumber === audioState.surah && a.numberInSurah === audioState.aya)
+            );
+            if (slidePlayIcon && slidePauseIcon && slidePlayLabel) {
+                slidePlayIcon.classList.toggle('hidden', isSlideActive);
+                slidePauseIcon.classList.toggle('hidden', !isSlideActive);
+                slidePlayLabel.textContent = isSlideActive ? 'إيقاف' : 'استماع';
+            }
+        }
+
+        function openAyahActionMenu(surah, aya, trigger, clientX, clientY) {
+            const s = Number(surah);
+            const a = Number(aya);
+            if (!Number.isInteger(s) || !Number.isInteger(a) || s < 1 || s > 114 || a < 1) return;
+
+            ayahActionHintShown = true;
+            try { localStorage.setItem(LONG_PRESS_HINT_KEY, '1'); } catch (e) {}
+
+            ayahActionContext = { surah: s, aya: a, trigger: trigger || null };
+            const backdrop = document.getElementById('ayah-action-backdrop');
+            const menu = document.getElementById('ayah-action-menu');
+            const refEl = document.getElementById('ayah-action-reference');
+            const listenLabel = document.getElementById('ayah-action-listen-label');
+            const listenIcon = document.getElementById('ayah-action-listen-icon');
+
+            if (refEl) refEl.textContent = getAyahReferenceText(s, a);
+
+            const isThisAyahPlaying = audioState.surah === s && audioState.aya === a && audioState.isPlaying;
+            if (listenLabel) listenLabel.textContent = isThisAyahPlaying ? 'إيقاف الاستماع' : 'الاستماع';
+            if (listenIcon) {
+                listenIcon.innerHTML = isThisAyahPlaying
+                    ? '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>'
+                    : '<path d="M8 5v14l11-7z"/>';
+            }
+
+            backdrop.classList.remove('hidden');
+            menu.classList.remove('hidden');
+            menu.classList.add('menu-enter');
+
+            // حساب موضع القائمة بدقة داخل حدود الشاشة
+            const margin = 12;
+            const menuRect = menu.getBoundingClientRect();
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+            let anchorX = clientX;
+            let anchorY = clientY;
+            if (!Number.isFinite(anchorX) || !Number.isFinite(anchorY)) {
+                const tRect = trigger?.getBoundingClientRect?.();
+                if (tRect) {
+                    anchorX = tRect.left + tRect.width / 2;
+                    anchorY = tRect.bottom + 8;
+                } else {
+                    anchorX = vw / 2;
+                    anchorY = vh / 2;
+                }
+            } else {
+                anchorY += 12;
+            }
+
+            let left = anchorX - menuRect.width / 2;
+            let top = anchorY;
+            if (top + menuRect.height > vh - margin) {
+                top = (Number.isFinite(clientY) ? clientY : anchorY) - menuRect.height - 14;
+            }
+            left = Math.min(vw - menuRect.width - margin, Math.max(margin, left));
+            top = Math.min(vh - menuRect.height - margin, Math.max(margin, top));
+
+            menu.style.left = `${left}px`;
+            menu.style.top = `${top}px`;
+
+            requestAnimationFrame(() => {
+                menu.classList.remove('menu-enter');
+            });
+
+            if (navigator.vibrate) {
+                try { navigator.vibrate(18); } catch (e) {}
+            }
+
+            ayahMenuJustOpened = true;
+            setTimeout(() => { ayahMenuJustOpened = false; }, 120);
+        }
+
+        function closeAyahActionMenu(restoreFocus = false) {
+            const backdrop = document.getElementById('ayah-action-backdrop');
+            const menu = document.getElementById('ayah-action-menu');
+            if (!menu || menu.classList.contains('hidden')) return;
+            const trigger = ayahActionContext?.trigger;
+            backdrop?.classList.add('hidden');
+            menu.classList.add('hidden');
+            menu.classList.remove('menu-enter');
+            ayahActionContext = null;
+            if (restoreFocus && trigger && typeof trigger.focus === 'function') {
+                trigger.focus();
+            }
+        }
+
+        function listenToCurrentTafsirAyah() {
+            if (!currentTafsirAyah) return;
+            playAyahAudio(currentTafsirAyah.surah, currentTafsirAyah.aya, 'ayah');
+        }
+
         async function openTafsirForAyah(surah, aya, trigger) {
             const requestId = ++tafsirRequestId;
+            currentTafsirAyah = { surah: Number(surah), aya: Number(aya) };
             const modal = document.getElementById('tafsir-modal');
             const translation = document.getElementById('tafsir-translation');
             const footnotes = document.getElementById('tafsir-footnotes');
@@ -1095,12 +1728,12 @@
             translation.textContent = 'جاري فتح التفسير المحلي…';
             footnotes.textContent = '';
             footnotes.classList.add('hidden');
-            reference.textContent = `سورة ${SURAHS_DATA[Number(surah) - 1]?.[0] || ''} • الآية ${toArabicDigits(aya)}`;
+            reference.textContent = getAyahReferenceText(surah, aya);
             attribution.textContent = 'التفسير الميسر v1.0.1 — صادر عن مجمع الملك فهد لطباعة المصحف الشريف بالمدينة المنورة — المصدر: QuranEnc.com';
             modal.classList.remove('hidden');
             modal.classList.add('flex');
             try {
-                const response = await fetch(`tafsir/${String(surah).padStart(3, '0')}.json`, { cache: 'no-store' });
+                const response = await fetch(`tafsir/${pad3(surah)}.json`, { cache: 'no-store' });
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
                 const payload = await response.json();
                 const row = Array.isArray(payload.result) ? payload.result.find(item => String(item.sura) === String(Number(surah)) && String(item.aya) === String(Number(aya))) : null;
@@ -1118,6 +1751,7 @@
 
         function closeTafsirModal() {
             tafsirRequestId++;
+            currentTafsirAyah = null;
             const modal = document.getElementById('tafsir-modal');
             modal.classList.add('hidden');
             modal.classList.remove('flex');
@@ -1132,49 +1766,114 @@
         function bindTafsirInteractions() {
             if (tafsirInteractionsBound) return;
             tafsirInteractionsBound = true;
+
+            try {
+                ayahActionHintShown = localStorage.getItem(LONG_PRESS_HINT_KEY) === '1';
+            } catch (e) {}
+
             const containers = [document.getElementById('ayahs-container'), document.getElementById('weekly-pages-container')].filter(Boolean);
+            const scrollContainers = [document.getElementById('slide-card'), document.getElementById('weekly-pages-container')].filter(Boolean);
             const modal = document.getElementById('tafsir-modal');
+            const backdrop = document.getElementById('ayah-action-backdrop');
+            const tafsirBtn = document.getElementById('ayah-action-tafsir-btn');
+            const listenBtn = document.getElementById('ayah-action-listen-btn');
+
             document.getElementById('tafsir-close-btn').addEventListener('click', closeTafsirModal);
             modal.addEventListener('click', (event) => { if (event.target === modal) closeTafsirModal(); });
+
+            backdrop?.addEventListener('click', () => {
+                if (ayahMenuJustOpened) return;
+                closeAyahActionMenu();
+            });
+            backdrop?.addEventListener('contextmenu', (event) => {
+                event.preventDefault();
+                closeAyahActionMenu();
+            });
+
+            tafsirBtn?.addEventListener('click', () => {
+                const ctx = ayahActionContext;
+                closeAyahActionMenu();
+                if (ctx) openTafsirForAyah(ctx.surah, ctx.aya, ctx.trigger);
+            });
+
+            listenBtn?.addEventListener('click', () => {
+                const ctx = ayahActionContext;
+                closeAyahActionMenu();
+                if (ctx) playAyahAudio(ctx.surah, ctx.aya, 'ayah');
+            });
+
+            const cancelActivePress = () => {
+                clearTimeout(tafsirPressTimer);
+                document.querySelectorAll('.tafsir-ayah.is-pressing').forEach(el => el.classList.remove('is-pressing'));
+            };
+
+            scrollContainers.forEach(sc => {
+                sc.addEventListener('scroll', () => {
+                    tafsirPressMoved = true;
+                    cancelActivePress();
+                }, { passive: true });
+            });
+
             containers.forEach(container => {
                 container.addEventListener('pointerdown', (event) => {
                     const target = getAyahTarget(event);
-                    if (!target || event.pointerType === 'mouse' && event.button !== 0) return;
+                    if (!target || (event.pointerType === 'mouse' && event.button !== 0)) return;
                     tafsirPressMoved = false;
                     tafsirSuppressClick = false;
                     tafsirPointerStartX = event.clientX;
                     tafsirPointerStartY = event.clientY;
+                    cancelActivePress();
                     target.classList.add('is-pressing');
                     tafsirPressTimer = setTimeout(() => {
                         if (!tafsirPressMoved) {
                             tafsirSuppressClick = true;
-                            openTafsirForAyah(target.dataset.surah, target.dataset.aya, target);
+                            suppressNextSwipe = true;
+                            target.classList.remove('is-pressing');
+                            openAyahActionMenu(target.dataset.surah, target.dataset.aya, target, tafsirPointerStartX, tafsirPointerStartY);
                         }
-                    }, 250);
+                    }, AYAH_LONG_PRESS_MS);
                 });
+
                 container.addEventListener('pointermove', (event) => {
-                    if (event.pointerType === 'touch' && (Math.abs(event.clientX - tafsirPointerStartX) > 10 || Math.abs(event.clientY - tafsirPointerStartY) > 10)) {
-                        tafsirPressMoved = true; clearTimeout(tafsirPressTimer);
-                        const target = getAyahTarget(event); if (target) target.classList.remove('is-pressing');
+                    if (Math.abs(event.clientX - tafsirPointerStartX) > 10 || Math.abs(event.clientY - tafsirPointerStartY) > 10) {
+                        tafsirPressMoved = true;
+                        cancelActivePress();
                     }
                 });
-                const clearPress = (event) => {
+
+                container.addEventListener('pointerup', cancelActivePress);
+                container.addEventListener('pointercancel', cancelActivePress);
+
+                container.addEventListener('contextmenu', (event) => {
                     const target = getAyahTarget(event);
-                    clearTimeout(tafsirPressTimer);
-                    if (target) target.classList.remove('is-pressing');
-                };
-                container.addEventListener('pointerup', clearPress);
-                container.addEventListener('pointercancel', clearPress);
+                    if (!target) return;
+                    event.preventDefault();
+                    cancelActivePress();
+                    tafsirSuppressClick = true;
+                    suppressNextSwipe = true;
+                    openAyahActionMenu(target.dataset.surah, target.dataset.aya, target, event.clientX, event.clientY);
+                });
+
                 container.addEventListener('click', (event) => {
                     const target = getAyahTarget(event);
                     if (!target) return;
-                    if (tafsirSuppressClick) { tafsirSuppressClick = false; event.preventDefault(); return; }
-                    openTafsirForAyah(target.dataset.surah, target.dataset.aya, target);
+                    if (tafsirSuppressClick) {
+                        tafsirSuppressClick = false;
+                        event.preventDefault();
+                        return;
+                    }
+                    if (!ayahActionHintShown) {
+                        showToast('اضغط مطولاً على الآية للتفسير أو الاستماع', true);
+                    }
                 });
+
                 container.addEventListener('keydown', (event) => {
                     const target = getAyahTarget(event);
                     if (target && (event.key === 'Enter' || event.key === ' ')) {
-                        event.preventDefault(); openTafsirForAyah(target.dataset.surah, target.dataset.aya, target);
+                        event.preventDefault();
+                        event.stopPropagation();
+                        openAyahActionMenu(target.dataset.surah, target.dataset.aya, target);
+                        setTimeout(() => document.getElementById('ayah-action-tafsir-btn')?.focus(), 20);
                     }
                 });
             });
@@ -1200,6 +1899,8 @@
         // ==========================================
         function nextSlide() {
             if (currentSlideIndex < slides.length - 1) {
+                closeAyahActionMenu();
+                stopAndCloseAudio();
                 currentSlideIndex++;
                 renderCurrentSlide();
             }
@@ -1207,6 +1908,8 @@
 
         function prevSlide() {
             if (currentSlideIndex > 0) {
+                closeAyahActionMenu();
+                stopAndCloseAudio();
                 currentSlideIndex--;
                 renderCurrentSlide();
             }
@@ -1215,6 +1918,8 @@
         function jumpToSlide(slideNumber) {
             const num = parseInt(slideNumber, 10);
             if (!isNaN(num) && num >= 1 && num <= slides.length) {
+                closeAyahActionMenu();
+                stopAndCloseAudio();
                 currentSlideIndex = num - 1;
                 closeControlPanel();
                 renderCurrentSlide();
@@ -1231,6 +1936,8 @@
         function jumpToFirstUnsaved() {
             for (let i = 0; i < slides.length; i++) {
                 if (!savedSlideIds.has(slides[i].id)) {
+                    closeAyahActionMenu();
+                    stopAndCloseAudio();
                     currentSlideIndex = i;
                     closeControlPanel();
                     renderCurrentSlide();
@@ -1478,6 +2185,14 @@
         function setupKeyboardAndTouch() {
             document.addEventListener('keydown', (e) => {
                 if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+                const actionMenu = document.getElementById('ayah-action-menu');
+                if (actionMenu && !actionMenu.classList.contains('hidden')) {
+                    if (e.key === 'Escape') {
+                        e.preventDefault();
+                        closeAyahActionMenu(true);
+                    }
+                    return;
+                }
                 if (!document.getElementById('tafsir-modal').classList.contains('hidden')) {
                     if (e.key === 'Escape') closeTafsirModal();
                     return;
@@ -1486,14 +2201,22 @@
                     if (e.key === 'Escape') closeControlPanel();
                     return;
                 }
+                if (e.target.closest && e.target.closest('.tafsir-ayah') && (e.key === 'Enter' || e.key === ' ')) {
+                    return;
+                }
+                if (e.target.closest && e.target.closest('#audio-player-bar') && (e.key === 'Enter' || e.key === ' ')) {
+                    return;
+                }
 
-                if (e.key === 'ArrowLeft') {
-                    nextSlide();
-                } else if (e.key === 'ArrowRight') {
-                    prevSlide();
-                } else if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    toggleCurrentSlideSaved();
+                if (readingMode !== 'pages') {
+                    if (e.key === 'ArrowLeft') {
+                        nextSlide();
+                    } else if (e.key === 'ArrowRight') {
+                        prevSlide();
+                    } else if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        toggleCurrentSlideSaved();
+                    }
                 }
             });
 
@@ -1503,6 +2226,12 @@
             }, { passive: true });
 
             slideCard.addEventListener('touchend', (e) => {
+                if (suppressNextSwipe) {
+                    suppressNextSwipe = false;
+                    return;
+                }
+                const actionMenu = document.getElementById('ayah-action-menu');
+                if (actionMenu && !actionMenu.classList.contains('hidden')) return;
                 touchEndX = e.changedTouches[0].screenX;
                 handleSwipe();
             }, { passive: true });
